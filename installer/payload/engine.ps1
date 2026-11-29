@@ -24,9 +24,17 @@ $env:WSL_UTF8 = '1'
 [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false
 $Distro = 'BoomerGT'
 $Product = 'BoomerGT'
-$Version = '1.0'
 if (-not $InstallDir) { $InstallDir = Join-Path $env:LOCALAPPDATA $Product }
 if (-not $PayloadDir) { $PayloadDir = Split-Path -Parent $MyInvocation.MyCommand.Path }
+# VERSION.txt (written by installer/build.ps1): "<release tag or short commit> <full commit of the packaged files>".
+# It used to be a fixed '1.0', so Settings > Apps showed the same version for every release.
+$Version = 'unknown'; $Commit = ''
+$vf = Join-Path $PayloadDir 'VERSION.txt'
+if (Test-Path $vf) {
+  $vp = @(([string](Get-Content $vf -TotalCount 1)).Trim() -split '\s+')
+  if ($vp[0]) { $Version = $vp[0] }
+  if ($vp.Count -gt 1 -and $vp[1] -match '^[0-9a-f]{40}$') { $Commit = $vp[1] }
+}
 $WorkDir = Join-Path $env:TEMP 'BoomerGT-work'
 $TaskName = "$Product - start at sign-in"   # its own name: a GitHub install's 'Local Agent - start at sign-in' is never touched
 $DeskLinks = @("$Product.lnk", "$Product - Game Mode.lnk", "$Product - Restore after a game.lnk")
@@ -106,8 +114,11 @@ function Do-Check {
   }
   $drive = (Split-Path -Qualifier $InstallDir).TrimEnd(':')
   $free = [math]::Round((Get-PSDrive $drive).Free / 1GB, 0)
-  if ($free -lt 35) { Chk 'fail' 'disk' ("Only {0} GB free on drive {1}:. About 45 GB is needed (the model alone is 14 GB)." -f $free, $drive) }
-  elseif ($free -lt 60) { Chk 'warn' 'disk' ("{0} GB free on drive {1}:. About 45 GB is needed, so it will be tight." -f $free, $drive) }
+  # The space for the suggested model, as the wizard's "Space required" shows it (the Bolt 74B is ~21 GB, not 14).
+  $modelGB = switch -Wildcard ("$model") { 'nemotron-3.5-bolt-74b*' { 21 } 'qwen3-14b-q4km' { 9 } 'qwen3-8b-q4km' { 5 } default { 14 } }
+  $need = if ("$model" -like 'nemotron-3.5-bolt-74b*') { 55 } else { 45 }
+  if ($free -lt ($need - 10)) { Chk 'fail' 'disk' ("Only {0} GB free on drive {1}:. About {2} GB is needed (the model alone is {3} GB)." -f $free, $drive, $need, $modelGB) }
+  elseif ($free -lt ($need + 15)) { Chk 'warn' 'disk' ("{0} GB free on drive {1}:. About {2} GB is needed, so it will be tight." -f $free, $drive, $need) }
   else { Chk 'ok' 'disk' ("{0} GB free on drive {1}:." -f $free, $drive) }
   Chk 'info' 'freegb' "$free"
   $ram = [math]::Round((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / 1GB, 0)
@@ -291,6 +302,11 @@ echo user ready
   Prog 44 'Copying the agent into Ubuntu'
   $tgz = Join-Path $PayloadDir 'agent.tar.gz'
   if (-not (Test-Path $tgz)) { Fail 'The agent files are missing from this installer (agent.tar.gz).' }
+  # Keep it updatable with `git pull` (best effort, needs the internet). Git starts at the commit of the packaged files,
+  # on a branch `main` that tracks GitHub's main. It used to start at main's newest commit without tracking it, so
+  # `git pull` said "no tracking information", and once main moved on the unchanged files looked edited.
+  $toCommit = if ($Commit) { "git reset -q $Commit 2>/dev/null || git reset -q origin/main" } else { 'git reset -q origin/main' }
+  $reCommit = if ($Commit) { "git reset -q $Commit 2>/dev/null || true" } else { 'true' }
   $cp = @"
 set -e
 mkdir -p ~/local-agent-5080
@@ -299,8 +315,16 @@ cd ~/local-agent-5080
 [ -f config/stack.env ] || cp config/stack.env.example config/stack.env
 [ -f config/secrets.env ] || { cp config/secrets.env.example config/secrets.env; chmod 600 config/secrets.env; }
 chmod +x bin/*.sh guards/*.sh patches/*/apply.sh 2>/dev/null || true
-# keep it updatable with git (best effort, needs the internet)
-if [ ! -d .git ]; then git init -q . && git remote add origin https://github.com/wichita-cloud/local-agent-5080.git && git fetch -q --depth 1 origin main && git reset -q origin/main || true; fi
+if [ ! -d .git ]; then
+  { git init -q . && git remote add origin https://github.com/wichita-cloud/local-agent-5080.git && git fetch -q origin main && { $toCommit; } && git branch -q -M main && git branch -q -u origin/main main; } || true
+else
+  # a repair or reinstall: the files just unpacked are this installer's commit, so git moves there too (files untouched).
+  # Installs made by older installers have a one-commit (shallow) history that doesn't contain it: deepen it first.
+  { { git fetch -q --unshallow origin main || git fetch -q origin main; } && $reCommit; } 2>/dev/null || true
+  git rev-parse -q --verify '@{u}' >/dev/null 2>&1 || git branch -q -u origin/main 2>/dev/null || true
+fi
+# the package leaves out the installer's own folder; put it back from git so it doesn't show as deleted
+git checkout -q -- installer 2>/dev/null || true
 echo files ready
 "@
   if ((Run-Distro $cp) -ne 0) { Fail 'Could not copy the agent files into Ubuntu.' }

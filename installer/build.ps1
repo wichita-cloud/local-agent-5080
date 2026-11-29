@@ -16,13 +16,19 @@ if ($LASTEXITCODE -ne 0) { throw 'make_assets.py failed (needs Python with Pillo
 git -C $Repo show "${Rev}:windows/Autostart.ps1" | Set-Content -Path payload\Autostart.ps1 -Encoding UTF8
 git -C $Repo archive --format=tar.gz -o "$here\payload\agent.tar.gz" $Rev -- . ':(exclude)installer'
 if ($LASTEXITCODE -ne 0) { throw "git archive failed for $Rev" }
-$sha = (git -C $Repo rev-parse --short "${Rev}^{}")   # ^{}: a tag names its commit, not the tag object
-Set-Content -Path payload\VERSION.txt -Value $sha -Encoding ASCII
+$full = (git -C $Repo rev-parse "${Rev}^{commit}")   # ^{commit}: a tag names its commit, not the tag object
+$sha = $full.Substring(0, 7)
+# VERSION.txt is "<version> <full commit>". The version is what Windows shows under Settings > Apps: the release tag when
+# building one, otherwise the short commit. The full commit lets Setup start git exactly at the packaged files.
+# (`tag --points-at` prints nothing when there is no tag; `describe` would write to stderr, which 'Stop' turns into a throw.)
+$tag = @(git -C $Repo tag --points-at $full | Sort-Object) | Select-Object -Last 1
+$ver = if ($tag) { $tag } else { $sha }
+Set-Content -Path payload\VERSION.txt -Value "$ver $full" -Encoding ASCII
 
 New-Item -ItemType Directory -Force -Path dist | Out-Null
 $res = @(
   'payload\engine.ps1,engine.ps1', 'payload\agent.tar.gz,agent.tar.gz', 'payload\Autostart.ps1,Autostart.ps1', 'payload\BoomerGT.ico,BoomerGT.ico',
-  'payload\banner.bmp,banner.bmp', 'payload\info.png,info.png', 'payload\warn.png,warn.png', 'payload\ask.png,ask.png', 'payload\stop.png,stop.png', 'payload\app.png,app.png')
+  'payload\VERSION.txt,VERSION.txt', 'payload\banner.bmp,banner.bmp', 'payload\info.png,info.png', 'payload\warn.png,warn.png', 'payload\ask.png,ask.png', 'payload\stop.png,stop.png', 'payload\app.png,app.png')
 $args = @('/nologo', '/target:winexe', '/out:dist\BoomerGT-setup.exe', '/win32icon:payload\BoomerGT.ico', '/optimize+',
   '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll', '/r:System.Web.Extensions.dll', '/r:System.dll', '/r:System.Core.dll')
 foreach ($r in $res) { $args += "/resource:$r" }

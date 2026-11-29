@@ -46,7 +46,7 @@ namespace BoomerGT
         public static void Extract()
         {
             Directory.CreateDirectory(Dir);
-            string[] names = { "engine.ps1", "agent.tar.gz", "Autostart.ps1", "BoomerGT.ico" };
+            string[] names = { "engine.ps1", "agent.tar.gz", "Autostart.ps1", "BoomerGT.ico", "VERSION.txt" };
             foreach (string n in names)
             {
                 Stream s = R.Res(n);

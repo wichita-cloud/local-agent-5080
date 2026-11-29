@@ -62,7 +62,7 @@ namespace BoomerGT
             Head("Welcome to the BoomerGT Setup program.");
             Label a = Para("This program will install BoomerGT on your computer. BoomerGT is a private AI agent that runs entirely on your own graphics card. Your conversations and memories stay on this computer.", 26);
             Label b = Para("It is strongly recommended that you close any games or other programs that use the graphics card before you continue.", ParaEnd(a));
-            Label c = Para("Setup takes about 15 to 45 minutes, depending on your internet speed: most of it is downloading a 14 GB model. You can leave it running.", ParaEnd(b));
+            Label c = Para("Setup takes about 15 to 45 minutes, depending on your internet speed: most of it is downloading the model (14 to 21 GB). You can leave it running.", ParaEnd(b));
             Label m = Para("This installer was built using Claude Code, an AI coding tool made by Anthropic.", ParaEnd(c));
             Label d = Para("Click Next to continue, or Cancel to exit Setup.", ParaEnd(m) + 10);
         }

@@ -3,6 +3,24 @@
 What changed, and why. Every fix here was found by running the stack, not by reading code alone; the "found" notes say
 how. Newest first. Dates are UTC.
 
+## 2026-11-29
+
+### Setup: `git pull` works on what it installs; the real version in Settings > Apps; the Bolt's size
+Found by a review of the installer and confirmed on a real install made by Setup:
+- **`git pull` failed** with "There is no tracking information for the current branch". Setup made the git repository
+  without linking it to GitHub's `main`, and started it at `main`'s newest commit instead of the packaged files', so
+  once `main` moved on the unchanged files looked edited and a pull could refuse to run. Setup now starts git at the
+  packaged commit, on a branch `main` that tracks `origin/main`, and puts back the installer folder the package leaves
+  out. A repair (running Setup again) fixes installs made by older Setups, deepening their one-commit history first.
+  Tested in throwaway folders against GitHub: a fresh install from v2026.10.30.1 and from v2026.11.21, a repair of an
+  old-style install from each, and a build with no version file; each ends clean and `git pull` fast-forwards.
+  `docs/TROUBLESHOOTING.md` has the two commands for an existing install.
+- **Settings > Apps always said version 1.0.** `installer/build.ps1` wrote a version file but never put it in the exe.
+  It now embeds `VERSION.txt` ("<release tag or short commit> <full commit>"), and Setup reads it.
+- **The size text said "a 14 GB model"** while the Bolt 74B (about 21 GB) is the default with 32 GB of RAM. The disk
+  check now uses the same need as the wizard's "Space required" (55 GB with the Bolt, 45 GB otherwise) and names the
+  suggested model's size; the welcome page says 14 to 21 GB.
+
 ## 2026-11-21
 
 ### Upgrading from the 2026.10.30 release, tested from start to finish
