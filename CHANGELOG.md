@@ -22,7 +22,7 @@ Asked for: a streamlined installer.
 - **Setup's model step now has to prove it finished** (a marker printed only when every command in it worked), and a
   failure names model.sh's own reason (too big, wrong link, no disk) on the finish page. It used to count as done
   whenever its output did not happen to contain "FAIL".
-- Tests: `bin/model-add-selftest.sh` (new, in CI): <!-- RESULTS --> on a scratch copy, sparse files, no GPU. Wizard pages
+- Tests: `bin/model-add-selftest.sh` (new, in CI): 32 checks (profile contents, context choice, reuse on a second run, eight kinds of refusal, a page link turned into a file link) on a scratch copy, sparse files, no GPU. Wizard pages
   checked from `/screens` pictures; the size lookup checked against Hugging Face (a real file, a missing one, a gated one).
 
 ### Setup: `git pull` works on what it installs; the real version in Settings > Apps; the Bolt's size

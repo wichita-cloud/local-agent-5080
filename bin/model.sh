@@ -169,7 +169,7 @@ case "$cmd" in
     vram="${VRAM_MIB:-$(nvidia-smi --query-gpu=memory.total --format=csv,noheader,nounits 2>/dev/null | head -n1 | tr -dc 0-9)}"
     [ -n "$vram" ] || { vram=16000; warn "could not ask the graphics card its size; assuming 16 GB"; }
     room=$(( vram - size_mib - 1200 ))                # ~1.2 GB: CUDA, compute buffers, llama.cpp's own overhead
-    [ "$room" -ge 600 ] || die "$file is $(( size_mib / 1024 )) GB: too big for this $(( vram / 1024 )) GB graphics card, which must hold the whole model with room to spare. Pick a smaller version of it (a lower number after Q, for example Q4_K_M or IQ4_XS)"
+    [ "$room" -ge 600 ] || die "$file is $(( size_mib / 1024 )) GB: too big for this $(( (vram + 512) / 1024 )) GB graphics card, which must hold the whole model with room to spare. Pick a smaller version of it (a lower number after Q, for example Q4_K_M or IQ4_XS)"
     if [ "$room" -ge 3500 ]; then ctx=32768; elif [ "$room" -ge 1800 ]; then ctx=16384; else ctx=8192; fi
     minfree=$(( size_mib + 1500 )); [ "$minfree" -gt $(( vram - 700 )) ] && minfree=$(( vram - 700 ))
     name="custom-$(printf '%s' "${file%.gguf}" | tr 'A-Z' 'a-z' | sed 's/[^a-z0-9._-]/-/g' | cut -c1-56)"
@@ -187,7 +187,7 @@ server.new_profile({"name": name, "base": "qwen3-14b-q4km", "model_file": f, "mo
                     "ctx": ctx, "description": "Custom: " + f + " (unmeasured)"})
 PY
       sed -i "s/^MIN_FREE_MIB=.*/MIN_FREE_MIB=$minfree/; /^MODEL_SHA256=/d" "$dst"
-      ok "created profile $name ($(( size_mib / 1024 )) GB file, ${ctx} context, for a $(( vram / 1024 )) GB card; unmeasured until bin/bench.sh)"
+      ok "created profile $name ($(( size_mib / 1024 )) GB file, ${ctx} context, for a $(( (vram + 512) / 1024 )) GB card; unmeasured until bin/bench.sh)"
     fi
     if [ -z "$url" ]; then
       mkdir -p "$MODEL_DIR"
