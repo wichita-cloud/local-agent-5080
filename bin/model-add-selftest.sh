@@ -64,7 +64,7 @@ truncate -s 200M "$t/in/bad;name.gguf";               refuses "odd characters in
 refuses "missing file" "$t/in/nothing.gguf"
 refuses "not Hugging Face" "https://example.com/x/y/resolve/main/m.gguf"
 refuses "Hugging Face page, not a file" "https://huggingface.co/Qwen/Qwen3-8B-GGUF"
-ls "$t/models" | grep -q . && bad "a refused file was copied" || ok "nothing refused was copied"
+[ -z "$(ls -A "$t/models")" ] && ok "nothing refused was copied" || bad "a refused file was copied"
 
 if [ "${NO_NET:-0}" != 1 ]; then
   echo "Hugging Face links (asks for the size only, downloads nothing)"
@@ -73,7 +73,7 @@ if [ "${NO_NET:-0}" != 1 ]; then
   [ "$n" = custom-qwen3-8b-q4_k_m ] && ok "profile from a page (blob) link: $n" || bad "blob link: $out"
   [ "$(val "$n" MODEL_URL)" = "https://huggingface.co/Qwen/Qwen3-8B-GGUF/resolve/main/Qwen3-8B-Q4_K_M.gguf" ] && ok "link turned into the file (resolve) link" || bad "MODEL_URL=$(val "$n" MODEL_URL)"
   [ "$(val "$n" MIN_BYTES)" -gt 4000000000 ] 2>/dev/null && ok "MIN_BYTES from the server: $(val "$n" MIN_BYTES)" || bad "MIN_BYTES=$(val "$n" MIN_BYTES)"
-  ls "$t/models" | grep -q . && bad "it downloaded something" || ok "nothing downloaded by add"
+  [ -z "$(ls -A "$t/models")" ] && ok "nothing downloaded by add" || bad "it downloaded something"
   refuses "a link that does not exist" "https://huggingface.co/Qwen/Qwen3-8B-GGUF/resolve/main/No-Such-File.gguf"
 fi
 
