@@ -35,6 +35,8 @@ jobs:
         run: python3 services/search_shim.py selftest
       - name: outbound guard (finds identifiers, leaves ordinary searches alone)
         run: python3 services/outbound_guard.py selftest
+      - name: custom models (bin/model.sh add, the installer's "Custom" choice; sizes only, nothing downloaded)
+        run: bin/model-add-selftest.sh
       - name: unused or undefined names in every Python file (pyflakes)
         run: |
           python3 -m venv /tmp/lint && /tmp/lint/bin/pip install -q pyflakes requests

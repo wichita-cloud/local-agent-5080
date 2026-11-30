@@ -27,7 +27,17 @@ namespace BoomerGT
         public bool Jina = false;
         public bool AcceptDocker = false;
         public string Model = "qwen3.5-27b-iq4xs";
+        public string CustomModel = "";     // Model "custom": a Hugging Face file link, or the full path of a .gguf on this PC
+        public int CustomSizeMB = 0;
         public string InstallDir = Path.Combine(Environment.GetEnvironmentVariable("LOCALAPPDATA") ?? "", "BoomerGT");
+
+        // what the hidden pages ("Change other settings" unticked) leave in place
+        public void ResetAdvanced()
+        {
+            Answers d = new Answers();
+            Security = d.Security; ShareFolder = d.ShareFolder; ShareWrite = d.ShareWrite; NetworkInternet = d.NetworkInternet;
+            Overnight = d.Overnight; Voice = d.Voice; Jina = d.Jina; InstallDir = d.InstallDir;
+        }
 
         static string J(string s) { return "\"" + (s ?? "").Replace("\\", "\\\\").Replace("\"", "\\\"") + "\""; }
         static string B(bool b) { return b ? "true" : "false"; }
@@ -36,7 +46,8 @@ namespace BoomerGT
             return "{\"security\":" + J(Security) + ",\"shareFolder\":" + J(ShareFolder) + ",\"shareWrite\":" + B(ShareWrite)
                 + ",\"networkInternet\":" + B(NetworkInternet) + ",\"webSearch\":" + B(WebSearch) + ",\"overnight\":" + B(Overnight)
                 + ",\"voice\":" + B(Voice) + ",\"autostart\":" + B(Autostart) + ",\"jina\":" + B(Jina) + ",\"acceptDocker\":" + B(AcceptDocker)
-                + ",\"model\":" + J(Model) + ",\"installDir\":" + J(InstallDir) + "}";
+                + ",\"model\":" + J(Model) + ",\"customModel\":" + J(CustomModel) + ",\"customSizeMB\":" + CustomSizeMB
+                + ",\"installDir\":" + J(InstallDir) + "}";
         }
     }
 

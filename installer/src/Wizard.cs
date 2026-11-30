@@ -23,6 +23,7 @@ namespace BoomerGT
         public virtual bool Applies() { return true; }
         public virtual void Enter() { }
         public virtual bool Ready() { return true; }
+        public virtual bool Validate() { return true; }   // on Next, before Leave: false keeps the wizard on this page
         public virtual void Leave() { }
         public virtual string NextText() { return "Next >"; }
         public virtual bool BackVisible() { return true; }
@@ -109,6 +110,7 @@ namespace BoomerGT
                 if (c.Key == "freegb") continue;
                 if (c.Key == "ramgb") { int gb; if (int.TryParse(c.Text, out gb)) W.RamGB = gb; continue; }
                 if (c.Key == "laptop") { W.Laptop = c.Text == "yes"; continue; }
+                if (c.Key == "vrammib") { int mib; if (int.TryParse(c.Text, out mib)) W.VramMiB = mib; continue; }
                 list.Add(c.Level, c.Text);
                 if (c.Level == "fail") fail = true;
                 if (c.Level == "warn") warn = true;
@@ -152,9 +154,9 @@ namespace BoomerGT
             std = R.Radio(P, "Standard", 0, 156, 380, 18, false);
             Label b = R.Label(P, "Its commands run directly on your computer with your WSL account's access, including your Windows drives. Simpler, but a bigger risk if something goes wrong.", 18, 176, 360, 50, false);
             prot.CheckedChanged += delegate { W.A.Security = prot.Checked ? "protected" : "standard"; };
-            CheckBox adv = R.Check(P, "Show advanced options (shared folders, internet for programs)", 0, 250, 380, 18, false);
-            adv.CheckedChanged += delegate { W.Advanced = adv.Checked; };
         }
+        public override bool Applies() { return W.Advanced; }
+        public override void Leave() { W.A.Security = prot.Checked ? "protected" : "standard"; }
     }
 
     class FolderPage : Page
@@ -179,7 +181,7 @@ namespace BoomerGT
             };
             path.TextChanged += delegate { W.UpdateButtons(); };
         }
-        // Advanced only: the defaults (nothing shared, programs offline) apply unless the user asked to see this page.
+        // "Change other settings" only: otherwise the defaults (nothing shared, programs offline) apply.
         public override bool Applies() { return W.Advanced; }
         public override bool Ready() { return !share.Checked || path.Text.Trim().Length > 0; }
         public override void Leave()
@@ -190,21 +192,18 @@ namespace BoomerGT
 
     class ExtrasPage : Page
     {
-        CheckBox web, night, voice, auto, jina; Label nightNote;
+        CheckBox night, voice, jina; Label nightNote;
         public ExtrasPage(Wizard w) : base(w)
         {
             Head("Optional extras");
-            web = R.Check(P, "Let the agent search the web (free, no account)", 0, 24, 380, 18, true);
-            R.Label(P, "Uses SearXNG, a small search program that runs on your computer. Your search words go to public search engines.", 18, 42, 360, 30, false);
+            voice = R.Check(P, "Speak and listen (extra download, about 6 GB of disk)", 0, 24, 380, 18, false);
+            R.Label(P, "A voice for the agent and a microphone button, all on your computer.", 18, 42, 360, 28, false);
             night = R.Check(P, "Scheduled research on a desktop PC (beta)", 0, 76, 380, 18, false);
             nightNote = R.Label(P, "", 18, 94, 360, 42, false);
-            voice = R.Check(P, "Speak and listen (extra download, about 6 GB of disk)", 0, 140, 380, 18, false);
-            R.Label(P, "A voice for the agent and a microphone button, all on your computer.", 18, 158, 360, 28, false);
-            auto = R.Check(P, "Start BoomerGT when I sign in to Windows", 0, 190, 380, 18, false);
-            R.Label(P, "Starts everything except the model, which loads with your first message. So after a restart the graphics card is always free for games.", 18, 208, 360, 30, false);
-            jina = R.Check(P, "Read pages that block the agent through Jina AI", 0, 244, 380, 18, false);
-            R.Label(P, "Privacy: Jina AI, a company, then sees the address of each such page and your IP address. Off unless you tick it.", 18, 262, 360, 36, false);
+            jina = R.Check(P, "Read pages that block the agent through Jina AI", 0, 142, 380, 18, false);
+            R.Label(P, "Privacy: Jina AI, a company, then sees the address of each such page and your IP address. Off unless you tick it.", 18, 160, 360, 36, false);
         }
+        public override bool Applies() { return W.Advanced; }
         public override void Enter()
         {
             // a desktop is built to run for hours; on a laptop it means heat, fan noise and a flat battery
@@ -213,13 +212,138 @@ namespace BoomerGT
                 : "In hours you choose, while the PC is idle, the graphics card researches your projects and leaves suggestions for you to keep or discard.";
             nightNote.ForeColor = W.Laptop ? R.Maroon : Color.Black;
         }
-        public override void Leave() { W.A.WebSearch = web.Checked; W.A.Overnight = night.Checked; W.A.Voice = voice.Checked; W.A.Autostart = auto.Checked; W.A.Jina = jina.Checked; }
+        public override void Leave() { W.A.Overnight = night.Checked; W.A.Voice = voice.Checked; W.A.Jina = jina.Checked; }
+    }
+
+    // The one page most people see: the model (the suggested one is already picked), the two choices nearly everyone
+    // has an opinion on, and a box for everything else. With that box unticked, everything else keeps its safe default
+    // (Protected security, nothing shared, programs offline, no voice, no scheduled research, the default folder).
+    class SetupPage : Page
+    {
+        ComboBox model; TextBox custom; Button browse; Label note, space; CheckBox web, auto, more; bool entered;
+        List<string> ids = new List<string> { "qwen3.5-27b-iq4xs", "qwen3-14b-q4km", "qwen3-8b-q4km", Custom };
+        public const string Bolt = "nemotron-3.5-bolt-74b-128k", Custom = "custom";
+        const string CustomHint = "One .gguf file: paste its Hugging Face link, or click Browse for a file on this PC. It must fit on the graphics card with room to spare.";
+        public SetupPage(Wizard w) : base(w)
+        {
+            Head("Set up your agent");
+            R.Label(P, "Which model should the agent use?", 0, 26, 380, 16, true);
+            model = new ComboBox(); model.DropDownStyle = ComboBoxStyle.DropDownList; model.Font = R.UI; model.Left = 0; model.Top = 46; model.Width = 380;
+            model.Items.Add("Qwen3.5 27B (for 16 GB graphics cards, about 14 GB)");
+            model.Items.Add("Qwen3 14B (smaller and faster, weaker with tools, about 9 GB)");
+            model.Items.Add("Qwen3 8B (smallest, for testing, about 5 GB)");
+            model.Items.Add("Custom: my own model file or Hugging Face link...");
+            model.SelectedIndex = 0; P.Controls.Add(model);
+            custom = R.Text(P, "", 0, 74, 290); custom.Visible = false;
+            browse = R.Button(P, "Browse...", 296, 73, 75, 23); browse.Visible = false;
+            browse.Click += delegate
+            {
+                OpenFileDialog d = new OpenFileDialog(); d.Title = "Choose the model file"; d.Filter = "Model files (*.gguf)|*.gguf|All files (*.*)|*.*";
+                if (d.ShowDialog(W) == DialogResult.OK) custom.Text = d.FileName;
+            };
+            custom.TextChanged += delegate { W.A.CustomSizeMB = LocalSizeMB(custom.Text); UpdateSpace(); W.UpdateButtons(); };
+            note = R.Label(P, "", 0, 74, 380, 44, false);
+            space = R.Label(P, "", 0, 128, 380, 16, false);
+            web = R.Check(P, "Let the agent search the web (free, no account)", 0, 154, 380, 18, true);
+            R.Label(P, "A small search program on this PC sends your search words to public search engines.", 18, 172, 360, 28, false);
+            auto = R.Check(P, "Start BoomerGT when I sign in to Windows", 0, 204, 380, 18, false);
+            R.Label(P, "The model itself loads with your first message, so games still get the graphics card.", 18, 222, 360, 28, false);
+            more = R.Check(P, "Change other settings (install folder, security, shared folder, voice)", 0, 262, 380, 30, false);
+            model.SelectedIndexChanged += delegate { Picked(); };
+        }
+        bool CustomPicked() { return model.SelectedIndex >= 0 && ids[model.SelectedIndex] == Custom; }
+        void Picked()
+        {
+            W.A.Model = ids[Math.Max(0, model.SelectedIndex)];
+            bool c = CustomPicked();
+            custom.Visible = browse.Visible = c;
+            note.Top = c ? 100 : 74; note.Height = c ? 28 : 44; space.Top = c ? 132 : 128;
+            note.Text = c ? CustomHint
+                : W.A.Model == Bolt ? "Bolt is as fast as the 27B, but only while nothing else uses much memory: close other Linux (WSL) systems and big programs, and keep the monitor on the motherboard."
+                : "Setup picked the model that fits this computer. You can switch models later in the console.";
+            UpdateSpace(); W.UpdateButtons();
+        }
+        void UpdateSpace()
+        {
+            long gb = W.FreeGB(W.A.InstallDir); int need = W.NeedGB();
+            string req = CustomPicked() && W.A.CustomSizeMB == 0 ? "about 31 GB plus the model" : "about " + need + " GB";
+            space.Text = "Space required: " + req + "     Space available: " + (gb < 0 ? "?" : gb + " GB");
+            space.ForeColor = gb >= 0 && gb < need ? R.Maroon : Color.Black;
+        }
+        public override void Enter()
+        {
+            // NVIDIA's Bolt 74B keeps ~7 GB of experts in system RAM, so it is listed only with 32 GB (Windows reports ~31.x),
+            // first, as the check recommends it then
+            bool card16 = W.RecommendedModel == Bolt || W.RecommendedModel == "qwen3.5-27b-iq4xs";
+            if (W.RamGB >= 30 && card16 && !ids.Contains(Bolt))
+            {
+                ids.Insert(0, Bolt);
+                model.Items.Insert(0, "Nemotron Bolt 74B (recommended with 32 GB memory, about 22 GB)");
+            }
+            // first visit: the model the check suggests; after Back: what was picked
+            int i = ids.IndexOf(entered ? W.A.Model : W.RecommendedModel); entered = true;
+            if (i >= 0) model.SelectedIndex = i;
+            Picked();
+        }
+
+        // ---- the custom model: the same rules bin/model.sh add applies, checked here so a mistake is caught before the install
+        internal static readonly System.Text.RegularExpressions.Regex HfLink = new System.Text.RegularExpressions.Regex(
+            @"^https://huggingface\.co/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/resolve/[A-Za-z0-9_.-]+/[A-Za-z0-9_./-]+\.gguf$");
+        internal static readonly System.Text.RegularExpressions.Regex FileName = new System.Text.RegularExpressions.Regex(@"^[A-Za-z0-9_.-]+\.gguf$");
+        internal static readonly System.Text.RegularExpressions.Regex SplitPart = new System.Text.RegularExpressions.Regex(@"-[0-9]{5}-of-[0-9]{5}\.gguf$");
+        internal static string Normalize(string s)
+        {
+            s = (s ?? "").Trim().Trim('"');
+            if (!s.StartsWith("http", StringComparison.OrdinalIgnoreCase)) return s;
+            int q = s.IndexOf('?'); if (q >= 0) s = s.Substring(0, q);
+            return s.Replace("/blob/", "/resolve/");
+        }
+        internal static bool IsLink(string s) { return HfLink.IsMatch(Normalize(s)); }
+        static bool IsLocal(string s)
+        {
+            s = Normalize(s);
+            return s.Length > 3 && s[1] == ':' && s.EndsWith(".gguf", StringComparison.OrdinalIgnoreCase) && File.Exists(s);
+        }
+        static int LocalSizeMB(string s) { try { return IsLocal(s) ? (int)(new FileInfo(Normalize(s)).Length / 1048576L) : 0; } catch { return 0; } }
+        public override bool Ready() { return !CustomPicked() || IsLink(custom.Text) || IsLocal(custom.Text); }
+        public override bool Validate()
+        {
+            if (!CustomPicked()) return true;
+            string s = Normalize(custom.Text), name = Path.GetFileName(s.Replace('/', '\\'));
+            string err = null; long bytes = -1;
+            if (SplitPart.IsMatch(name)) err = name + " is one part of a model split into several files. Pick a version that is a single .gguf file.";
+            else if (!FileName.IsMatch(name)) err = "The file name may use only letters, digits and . _ - (it is " + name + "). Rename the file, or pick another version.";
+            else if (IsLink(s)) { Cursor c = W.Cursor; W.Cursor = Cursors.WaitCursor; bytes = W.RemoteSize(s); W.Cursor = c; if (bytes < 0) err = "Setup could not get that file from Hugging Face. Check the link and your internet connection. A model that needs a Hugging Face login cannot be downloaded by Setup."; }
+            else bytes = new FileInfo(s).Length;
+            if (err == null && bytes < 100000000L) err = "That is not a model: the file is only " + (bytes / 1048576L) + " MB.";
+            int mb = (int)(bytes / 1048576L);
+            // the same margin as bin/model.sh add: the whole file plus about 1.8 GB (overhead and a small context) on the card
+            if (err == null && W.VramMiB > 0 && mb + 1800 > W.VramMiB)
+                err = string.Format("That model is {0:N1} GB, too big for this {1} GB graphics card, which must hold all of it with room to spare. Pick a smaller version (a lower number after Q, for example Q4_K_M or IQ4_XS).", mb / 1024.0, Math.Round(W.VramMiB / 1024.0));
+            if (err != null) { RetroMsg.Show(W, "Custom model", err, "warn", "OK"); return false; }
+            W.A.CustomSizeMB = mb; UpdateSpace();
+            return true;
+        }
+        public override void Leave()
+        {
+            W.A.Model = ids[Math.Max(0, model.SelectedIndex)];
+            W.A.CustomModel = CustomPicked() ? Normalize(custom.Text) : "";
+            if (!CustomPicked()) W.A.CustomSizeMB = 0;
+            W.A.WebSearch = web.Checked; W.A.Autostart = auto.Checked;
+            W.Advanced = more.Checked;
+            if (!more.Checked) W.A.ResetAdvanced();   // pages visited and then hidden again must not keep their choices
+        }
+        // for the screenshots: the page with a custom link typed in
+        public void ShowCustomSample()
+        {
+            model.SelectedIndex = ids.IndexOf(Custom);
+            custom.Text = "https://huggingface.co/Qwen/Qwen3-8B-GGUF/resolve/main/Qwen3-8B-Q4_K_M.gguf";
+        }
     }
 
     class DestPage : Page
     {
-        TextBox dir; Label space, note; ComboBox model; List<string> ids = new List<string> { "qwen3.5-27b-iq4xs", "qwen3-14b-q4km", "qwen3-8b-q4km" };
-        const string Bolt = "nemotron-3.5-bolt-74b-128k";
+        TextBox dir; Label space;
         public DestPage(Wizard w) : base(w)
         {
             Head("Choose where to install");
@@ -229,25 +353,11 @@ namespace BoomerGT
             b.Click += delegate { FolderBrowserDialog d = new FolderBrowserDialog(); d.Description = "Choose the install folder"; if (d.ShowDialog(W) == DialogResult.OK) dir.Text = Path.Combine(d.SelectedPath, "BoomerGT"); };
             dir.TextChanged += delegate { UpdateSpace(); W.UpdateButtons(); };
             space = R.Label(P, "", 0, 106, 380, 30, false);
-            R.Label(P, "Which model should the agent use?", 0, 150, 380, 16, true);
-            model = new ComboBox(); model.DropDownStyle = ComboBoxStyle.DropDownList; model.Font = R.UI; model.Left = 0; model.Top = 170; model.Width = 380;
-            model.Items.Add("Qwen3.5 27B (for 16 GB graphics cards, about 14 GB)");
-            model.Items.Add("Qwen3 14B (smaller and faster, weaker with tools, about 9 GB)");
-            model.Items.Add("Qwen3 8B (smallest, for testing, about 5 GB)");
-            model.SelectedIndex = 0; P.Controls.Add(model);
-            note = R.Label(P, "", 0, 198, 380, 44, false);
-            model.SelectedIndexChanged += delegate { UpdateNote(); UpdateSpace(); };
         }
-        bool BoltPicked() { return model.SelectedIndex >= 0 && ids[model.SelectedIndex] == Bolt; }
-        void UpdateNote()
-        {
-            note.Text = BoltPicked()
-                ? "Bolt is as fast as the 27B, but only while nothing else uses much memory: close other Linux (WSL) systems and big programs, and keep the monitor on the motherboard."
-                : "Setup suggests a model that fits your graphics card. You can change it later.";
-        }
+        public override bool Applies() { return W.Advanced; }
         // A folder that syncs to the cloud (OneDrive, Dropbox, Google Drive, iCloud) would upload the agent's whole Ubuntu
         // disk, memory and chats included. Everything is meant to stay on this PC, so such a folder is refused.
-        static string CloudFolder(string path)
+        public static string CloudFolder(string path)
         {
             string full; try { full = Path.GetFullPath(path).TrimEnd('\\') + "\\"; } catch { return null; }
             foreach (string v in new[] { "OneDrive", "OneDriveConsumer", "OneDriveCommercial" })
@@ -267,30 +377,13 @@ namespace BoomerGT
                 space.Text = "That folder syncs to " + cloud + ", which would upload the agent's memory and chats. Choose a folder on this PC only.";
                 space.ForeColor = R.Maroon; return;
             }
-            try
-            {
-                string root = Path.GetPathRoot(Path.GetFullPath(dir.Text));
-                DriveInfo di = new DriveInfo(root);
-                long gb = di.AvailableFreeSpace / (1024L * 1024L * 1024L);
-                int need = BoltPicked() ? 55 : 45;
-                space.Text = "Space required: about " + need + " GB     Space available: " + gb + " GB";
-                space.ForeColor = gb < need ? R.Maroon : Color.Black;
-            }
-            catch { space.Text = "That folder cannot be used."; space.ForeColor = R.Maroon; }
+            long gb = W.FreeGB(dir.Text);
+            if (gb < 0) { space.Text = "That folder cannot be used."; space.ForeColor = R.Maroon; return; }
+            int need = W.NeedGB();
+            space.Text = "Space required: about " + need + " GB     Space available: " + gb + " GB";
+            space.ForeColor = gb < need ? R.Maroon : Color.Black;
         }
-        public override void Enter()
-        {
-            // NVIDIA's Bolt 74B keeps ~7 GB of experts in system RAM, so it is listed only with 32 GB (Windows reports ~31.x),
-            // first, as the check recommends it then
-            bool card16 = W.RecommendedModel == Bolt || W.RecommendedModel == "qwen3.5-27b-iq4xs";
-            if (W.RamGB >= 30 && card16 && !ids.Contains(Bolt))
-            {
-                ids.Insert(0, Bolt);
-                model.Items.Insert(0, "Nemotron Bolt 74B (recommended with 32 GB memory, about 22 GB)");
-            }
-            int i = ids.IndexOf(W.RecommendedModel); if (i >= 0) model.SelectedIndex = i;
-            UpdateNote(); UpdateSpace();
-        }
+        public override void Enter() { UpdateSpace(); }
         public override bool Ready() { try { Path.GetFullPath(dir.Text); return dir.Text.Trim().Length > 3 && CloudFolder(dir.Text) == null; } catch { return false; } }
         public override void Leave()
         {
@@ -304,7 +397,7 @@ namespace BoomerGT
                     d = Path.Combine(d, "BoomerGT");
             }
             catch { }
-            W.A.InstallDir = d; W.A.Model = ids[Math.Max(0, model.SelectedIndex)];
+            W.A.InstallDir = d;
         }
     }
 
@@ -323,7 +416,9 @@ namespace BoomerGT
         {
             Answers a = W.A; StringBuilder s = new StringBuilder();
             s.AppendLine(" Install folder:  " + a.InstallDir);
-            s.AppendLine(" Model:  " + a.Model);
+            s.AppendLine(" Model:  " + (a.Model == SetupPage.Custom
+                ? "custom, " + Path.GetFileName(a.CustomModel.Replace('/', '\\')) + string.Format(" ({0:N1} GB, settings not measured yet)", a.CustomSizeMB / 1024.0)
+                : a.Model));
             s.AppendLine(" Security:  " + (a.Security == "protected" ? "Protected (sealed box)" : "Standard"));
             s.AppendLine(" Shared folder:  " + (a.ShareFolder.Length > 0 ? a.ShareFolder + (a.ShareWrite ? " (read and write)" : " (read only)") : "none"));
             s.AppendLine(" Internet for its programs:  " + (a.NetworkInternet ? "yes" : "no"));
@@ -470,13 +565,13 @@ namespace BoomerGT
         public Answers A = new Answers();
         public List<CheckItem> Checks = new List<CheckItem>();
         public string RecommendedModel = "qwen3.5-27b-iq4xs";
-        public int RamGB; public bool Laptop;
+        public int RamGB, VramMiB; public bool Laptop;
         public bool Screens, Failed, RestartNow, OpenAgent, A_KeepData = true, UninstallMode;
         public string ErrorText = "", DashboardUrl = "", ConsoleUrl = "";
         public string RootfsOverride = "";
         List<Page> pages = new List<Page>();
         int idx = -1;
-        public bool Advanced = false;      // set on the Security page; shows the shared-folder / internet page
+        public bool Advanced = false;      // "Change other settings" on the setup page: shows the folder, security, sharing and extras pages
         Button back, next, cancel; Etched line; PictureBox banner;
         Engine eng; ProgressPage progress; int lastPct;
         bool engineDone;
@@ -502,8 +597,8 @@ namespace BoomerGT
             else
             {
                 pages.Add(new WelcomePage(this)); pages.Add(new CheckPage(this)); pages.Add(new DockerPage(this));
-                pages.Add(new DestPage(this));
-                pages.Add(new SecurityPage(this)); pages.Add(new FolderPage(this)); pages.Add(new ExtrasPage(this));
+                pages.Add(new SetupPage(this));
+                pages.Add(new DestPage(this)); pages.Add(new SecurityPage(this)); pages.Add(new FolderPage(this)); pages.Add(new ExtrasPage(this));
                 pages.Add(new ReadyPage(this));
                 progress = new ProgressPage(this, false); pages.Add(progress);
                 pages.Add(new FinishPage(this, false)); pages.Add(new RestartPage(this));
@@ -512,13 +607,40 @@ namespace BoomerGT
         }
 
         public bool Has(string key) { foreach (CheckItem c in Checks) if (c.Key == key) return true; return false; }
+
+        // GB free on the drive of that folder, -1 if it is not a usable path
+        public long FreeGB(string dir)
+        {
+            try { return new DriveInfo(Path.GetPathRoot(Path.GetFullPath(dir))).AvailableFreeSpace / (1024L * 1024L * 1024L); }
+            catch { return -1; }
+        }
+        // disk needed for the chosen model, as engine.ps1's check counts it: about 31 GB for everything else, plus the model
+        public int NeedGB()
+        {
+            if (A.Model == SetupPage.Bolt) return 55;
+            if (A.Model == SetupPage.Custom) return 31 + (int)Math.Ceiling(Math.Max(A.CustomSizeMB, 0) / 1024.0);
+            return 45;
+        }
+        // the size of a file behind a link (redirects followed, nothing downloaded), or -1
+        public long RemoteSize(string url)
+        {
+            try
+            {
+                System.Net.ServicePointManager.SecurityProtocol |= (System.Net.SecurityProtocolType)3072;   // TLS 1.2 on .NET 4
+                System.Net.HttpWebRequest q = (System.Net.HttpWebRequest)System.Net.WebRequest.Create(url);
+                q.Method = "HEAD"; q.AllowAutoRedirect = true; q.Timeout = 20000; q.UserAgent = "BoomerGT-Setup";
+                using (System.Net.HttpWebResponse r = (System.Net.HttpWebResponse)q.GetResponse())
+                    return r.StatusCode == System.Net.HttpStatusCode.OK ? r.ContentLength : -1;
+            }
+            catch { return -1; }
+        }
         public void UI(Action a) { try { if (IsHandleCreated && !IsDisposed) BeginInvoke(a); } catch { } }
 
         public void LoadSampleChecks()
         {
             Checks.Clear();
             string[] s = {
-                "ok|gpu|NVIDIA GeForce RTX 5080, 16 GB, driver 617.42", "info|model|nemotron-3.5-bolt-74b-128k", "info|ramgb|32",
+                "ok|gpu|NVIDIA GeForce RTX 5080, 16 GB, driver 617.42", "info|model|nemotron-3.5-bolt-74b-128k", "info|ramgb|32", "info|vrammib|16303",
                 "ok|display|The monitor is not using the graphics card. Good.", "ok|disk|102 GB free on drive C:.", "info|freegb|102",
                 "ok|ram|31 GB of memory.", "ok|wsl|Windows Subsystem for Linux is installed.",
                 "warn|dockermissing|Docker Desktop is not installed. Setup can install it (you must accept its license).",
@@ -540,6 +662,7 @@ namespace BoomerGT
             A.ShareFolder = str("shareFolder"); A.ShareWrite = bl("shareWrite"); A.NetworkInternet = bl("networkInternet");
             A.WebSearch = bl("webSearch"); A.Overnight = bl("overnight"); A.Voice = bl("voice"); A.Autostart = bl("autostart"); A.Jina = bl("jina"); A.AcceptDocker = bl("acceptDocker");
             if (str("model").Length > 0) A.Model = str("model");
+            A.CustomModel = str("customModel"); int cmb; if (int.TryParse(str("customSizeMB"), out cmb)) A.CustomSizeMB = cmb;
             if (str("installDir").Length > 0) A.InstallDir = str("installDir");
             ShowPage(IndexOf(typeof(ProgressPage)));
         }
@@ -552,7 +675,7 @@ namespace BoomerGT
 
         public void Go(int delta)
         {
-            if (idx >= 0 && delta > 0) pages[idx].Leave();
+            if (idx >= 0 && delta > 0) { if (!pages[idx].Validate()) return; pages[idx].Leave(); }
             int i = idx + delta;
             while (i >= 0 && i < pages.Count && !pages[i].Applies()) i += delta;
             if (i < 0 || i >= pages.Count) { Finish(); return; }
@@ -670,6 +793,15 @@ namespace BoomerGT
                 DrawToBitmap(bmp, new Rectangle(0, 0, Width, Height));
                 bmp.Save(Path.Combine(dir, string.Format("page-{0:00}-{1}.png", i + 1, pages[i].GetType().Name)));
                 bmp.Dispose();
+            }
+            // the setup page with Custom picked
+            int sp = IndexOf(typeof(SetupPage));
+            if (sp >= 0)
+            {
+                ShowPage(sp); ((SetupPage)pages[sp]).ShowCustomSample(); Application.DoEvents(); System.Threading.Thread.Sleep(150); Application.DoEvents();
+                Bitmap cb = new Bitmap(Width, Height, System.Drawing.Imaging.PixelFormat.Format24bppRgb);
+                DrawToBitmap(cb, new Rectangle(0, 0, Width, Height));
+                cb.Save(Path.Combine(dir, string.Format("page-{0:00}b-SetupPage-custom.png", sp + 1))); cb.Dispose();
             }
             // the failure ending, with the real error from the first walkthrough
             Failed = true;

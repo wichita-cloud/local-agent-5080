@@ -12,8 +12,14 @@ it installs is the same.
 4. Creates a WSL settings file (`.wslconfig`) only if you have none. It never replaces yours.
 5. Creates its own Ubuntu, named `BoomerGT`, in `%LOCALAPPDATA%\BoomerGT`. Any Ubuntu you already have is not touched.
 6. Connects Docker Desktop to that Ubuntu (this restarts Docker Desktop once).
-7. Copies in the agent, downloads the model chosen for your PC (the Bolt 74B with 32 GB of RAM, otherwise the 27B),
-   runs the agent's own installer, starts it, and makes desktop shortcuts: open the agent, Game Mode, and Restore.
+7. Copies in the agent, downloads the model (the one chosen for your PC is already picked: the Bolt 74B with 32 GB of
+   RAM, otherwise the 27B), runs the agent's own installer, starts it, and makes desktop shortcuts: open the agent,
+   Game Mode, and Restore.
+
+Most people answer one page: the model (a list, with **Custom** at the bottom for your own `.gguf`: a Hugging Face
+link or a file on this PC, checked against your card before anything is downloaded), web search (on), and starting at
+sign-in (off). **Change other settings** opens the rest: install folder, security, a shared folder, voice, scheduled
+research and the Jina reader. Left unticked, those keep their safe defaults (Protected, nothing shared, all off).
 
 Uninstall is in Windows' **Settings → Apps**. It asks whether to keep the agent's memory and notes.
 

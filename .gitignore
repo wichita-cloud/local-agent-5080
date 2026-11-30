@@ -19,3 +19,6 @@ venv/
 installer/dist/
 installer/payload/*
 !installer/payload/engine.ps1
+
+# profiles made by bin/model.sh add (the installer's Custom model): this PC's own, like its model files
+models/custom-*.env

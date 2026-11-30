@@ -107,6 +107,7 @@ function Do-Check {
     if ($gpu.TotalMiB -lt 15000) { $model = 'qwen3-14b-q4km' }
     if ($gpu.TotalMiB -lt 11000) { $model = 'qwen3-8b-q4km' }
     Chk 'info' 'model' $model
+    Chk 'info' 'vrammib' "$($gpu.TotalMiB)"   # the wizard refuses a custom model that cannot fit on this card
     if ($gpu.TotalMiB -lt 15000) { Chk 'warn' 'vram' ("This card has {0} GB. The big 27B model needs 16 GB, so a smaller model will be suggested." -f [math]::Round($gpu.TotalMiB / 1024, 0)) }
     if ($gpu.Display -match 'Enabled') { Chk 'warn' 'display' 'Your monitor is plugged into the graphics card. Plug it into the motherboard instead, or the agent runs about 6 times slower (see the README).' }
     else { Chk 'ok' 'display' 'The monitor is not using the graphics card. Good.' }
@@ -170,6 +171,9 @@ function Do-Install {
   if (-not $AnswersFile -or -not (Test-Path $AnswersFile)) { Fail 'No answers file was given.' }
   $a = Get-Content -Raw -Path $AnswersFile | ConvertFrom-Json
   $model = if ($a.model) { [string]$a.model } else { 'qwen3.5-27b-iq4xs' }
+  # "custom": a Hugging Face link or a .gguf on this PC; bin/model.sh add makes its profile in step 9
+  $custom = if ($model -eq 'custom') { [string]$a.customModel } else { '' }
+  if ($model -eq 'custom' -and -not $custom) { Fail 'A custom model was chosen, but no link or file was given. Run Setup again and pick it again.' }
   $security = if ($a.security -eq 'standard') { 'standard' } else { 'protected' }
   New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
   Log "BoomerGT $Version setup, log file $LogFile"
@@ -334,7 +338,8 @@ echo files ready
   $pre = "set -e`ncd ~/local-agent-5080`n"
   if ($a.networkInternet) { $pre += "grep -q '^SANDBOX_NETWORK=' config/stack.env || echo 'SANDBOX_NETWORK=`"on`"' >> config/stack.env`n" }
   # always written, with MODEL_PICKED, so the install's own default-model pick (bin/model.sh recommend) keeps this choice
-  $pre += "sed -i '/^ACTIVE_MODEL=/d; /^MODEL_PICKED=/d' config/stack.env; echo 'ACTIVE_MODEL=$model' >> config/stack.env; echo 'MODEL_PICKED=installer' >> config/stack.env`n"
+  # (a custom model's profile name is known only after step 9 makes it, so its dl.sh writes these two lines instead)
+  if (-not $custom) { $pre += "sed -i '/^ACTIVE_MODEL=/d; /^MODEL_PICKED=/d' config/stack.env; echo 'ACTIVE_MODEL=$model' >> config/stack.env; echo 'MODEL_PICKED=installer' >> config/stack.env`n" }
   if ((Run-Distro $pre) -ne 0) { Fail 'Could not apply your choices.' }
   # A folder security.sh refuses (a whole drive or profile, AppData, credentials) is named on the finish page, not just logged.
   if ($a.shareFolder) {
@@ -345,10 +350,25 @@ echo files ready
   }
 
   # 9. the model
-  $sizeMB = switch -Wildcard ($model) { 'nemotron-3.5-bolt-74b*' { 21000 } 'qwen3-14b-q4km' { 8600 } 'qwen3-8b-q4km' { 4800 } default { 14000 } }
-  Prog 48 ("Downloading the model ({0}, about {1} GB; this is the long part)" -f $model, [math]::Round($sizeMB / 1000))
+  $sizeMB = switch -Wildcard ($model) { 'nemotron-3.5-bolt-74b*' { 21000 } 'qwen3-14b-q4km' { 8600 } 'qwen3-8b-q4km' { 4800 } 'custom' { 10000 } default { 14000 } }
+  if ($custom -and [int]$a.customSizeMB -gt 0) { $sizeMB = [int]$a.customSizeMB }
   $dlf = Join-Path $WorkDir 'dl.sh'
-  [IO.File]::WriteAllText($dlf, ("set -e`ncd ~/local-agent-5080`nbin/model.sh download $model`n" -replace "`r`n", "`n"), (New-Object Text.UTF8Encoding $false))
+  # dl.sh prints the marker only when everything before it worked (set -e): the download used to count as done
+  # whenever its output did not happen to contain FAIL.
+  if ($custom) {
+    $isLink = $custom -match '^https://'
+    $srcArg = if ($isLink) { BashQuote $custom } else { BashQuote (ToWslPath $custom) }
+    Prog 48 ("{0} your model ({1}, about {2} GB; this is the long part)" -f $(if ($isLink) { 'Downloading' } else { 'Copying' }), (Split-Path -Leaf ($custom -replace '/', '\')), [math]::Round($sizeMB / 1024))
+    $dl = "set -e`ncd ~/local-agent-5080`nout=`$(bin/model.sh add $srcArg)`nprintf '%s\n' `"`$out`"`n" +
+          "name=`$(printf '%s\n' `"`$out`" | sed -n 's/^profile=//p' | tail -n 1)`n[ -n `"`$name`" ]`n" +
+          "bin/model.sh download `"`$name`"`n" +
+          "sed -i '/^ACTIVE_MODEL=/d; /^MODEL_PICKED=/d' config/stack.env; echo `"ACTIVE_MODEL=`$name`" >> config/stack.env; echo 'MODEL_PICKED=installer' >> config/stack.env`n" +
+          "echo BOOMERGT-MODEL-OK`n"
+  } else {
+    Prog 48 ("Downloading the model ({0}, about {1} GB; this is the long part)" -f $model, [math]::Round($sizeMB / 1000))
+    $dl = "set -e`ncd ~/local-agent-5080`nbin/model.sh download $model`necho BOOMERGT-MODEL-OK`n"
+  }
+  [IO.File]::WriteAllText($dlf, ($dl -replace "`r`n", "`n"), (New-Object Text.UTF8Encoding $false))
   $modelDir = "\\wsl.localhost\$Distro\home\agent\models"
   $dlJob = Start-Job -ScriptBlock { param($d, $f) & wsl.exe -d $d -u agent --exec /bin/bash $f 2>&1 } -ArgumentList $Distro, (ToWslPath $dlf)
   while ($dlJob.State -eq 'Running') {
@@ -358,7 +378,12 @@ echo files ready
     Start-Sleep -Seconds 3
   }
   $out = Receive-Job $dlJob; foreach ($l in $out) { Log (Clean $l) }
-  if ($dlJob.State -ne 'Completed' -or ($out -join "`n") -match 'FAIL|failed|too small') { if (($out -join "`n") -notmatch 'downloaded|ready') { Fail 'The model download failed. Run Setup again to resume it.' } }
+  if (($out -join "`n") -notmatch 'BOOMERGT-MODEL-OK') {
+    # name model.sh's own reason (too big for the card, a wrong link, no disk space), not just "it failed"
+    $why = @($out | ForEach-Object { "$_" } | Where-Object { $_ -match 'FAIL\s+(.+)$' } | ForEach-Object { $Matches[1].Trim() }) | Select-Object -Last 1
+    if ($custom) { Fail ("Your model could not be set up" + $(if ($why) { ": $why." } else { '.' }) + " Run Setup again and pick another model or file.") }
+    Fail ("The model download failed" + $(if ($why) { " ($why)" } else { '' }) + ". Run Setup again to resume it.")
+  }
   Remove-Job $dlJob -Force
 
   # 10. the installer inside Ubuntu (apt, Node, OpenClaw, Python, patches, cron, sandbox)

@@ -133,6 +133,12 @@ ls -l                     # compare with MIN_BYTES in the profile
 ```
 
 ## Adding your own model
+**Quickest:** `bin/model.sh add <link or file>` takes a Hugging Face file link (the page's `/blob/` link works too) or
+a `.gguf` on this PC, refuses a file that can't fit on your card (or one part of a split model), picks a context from
+the VRAM left after the file, writes `models/custom-<name>.env` (`MEASURED=no`) and copies a local file into
+`MODEL_DIR`. Then `bin/model.sh download custom-<name>` (a link) and `bin/model.sh use custom-<name>`. This is what the
+Windows installer's **Custom** model does. The steps below are the long way, with more control:
+
 1. Console → Models → **Add a model** does this step for you. By hand: `cp models/qwen3.5-27b-iq4xs.env models/my-model.env`, then
    edit `DESCRIPTION`, `MODEL_FILE`, `MODEL_URL`, `MIN_BYTES` and `CTX`, and set `MEASURED=no`.
 2. Estimate VRAM: weights (≈ file size) + KV (`docs/STABILITY.md`) + ~300 MB compute/pool + **≥400 MB spare**.

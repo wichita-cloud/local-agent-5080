@@ -5,6 +5,26 @@ how. Newest first. Dates are UTC.
 
 ## 2026-11-29
 
+### Setup: one page instead of four; any GGUF model as "Custom"
+Asked for: a streamlined installer.
+- **One page for most people.** After the PC check, "Set up your agent" asks only for the model (a list, with the one
+  that fits this PC already picked), web search (on) and starting at sign-in (off). **Change other settings** shows
+  the old pages: install folder, security, shared folder, voice, scheduled research, Jina. Unticked, they keep their
+  safe defaults, even if they were visited and changed first. Welcome → Check → Setup → Install is four clicks.
+- **Custom** (the bottom of the model list): a Hugging Face link or a `.gguf` on this PC. Before anything downloads,
+  the wizard asks Hugging Face for the file's size (a missing file or one that needs a login is caught there) and
+  refuses one that can't fit on this card, one part of a split model, or a file name the Linux side can't take. The
+  PC check now reports the card's memory for this.
+- **`bin/model.sh add <link | file>`** does the Linux side, and works by hand too: it builds the profile with the
+  console's own `new_profile` (same checks), from the Qwen3 14B profile, with a context chosen from the VRAM left after
+  the file (32k, 16k or 8k; `MEASURED=no`), and copies a local file into `MODEL_DIR`. `model.sh download` now accepts
+  a profile with no link whose file is already there. `models/custom-*.env` is in `.gitignore`.
+- **Setup's model step now has to prove it finished** (a marker printed only when every command in it worked), and a
+  failure names model.sh's own reason (too big, wrong link, no disk) on the finish page. It used to count as done
+  whenever its output did not happen to contain "FAIL".
+- Tests: `bin/model-add-selftest.sh` (new, in CI): <!-- RESULTS --> on a scratch copy, sparse files, no GPU. Wizard pages
+  checked from `/screens` pictures; the size lookup checked against Hugging Face (a real file, a missing one, a gated one).
+
 ### Setup: `git pull` works on what it installs; the real version in Settings > Apps; the Bolt's size
 Found by a review of the installer and confirmed on a real install made by Setup:
 - **`git pull` failed** with "There is no tracking information for the current branch". Setup made the git repository
