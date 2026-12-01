@@ -24,7 +24,7 @@ re-stored, so nothing is recalled twice.
 """
 import datetime as dt, hashlib, json, os, re, sys, urllib.parse, urllib.request
 
-PORT = os.environ.get("MEMORY_PORT", "5766")
+PORT = os.environ.get("MEMORY_PORT", "5866")
 BASE = "http://127.0.0.1:%s" % PORT
 WS = os.path.expanduser(os.environ.get("OPENCLAW_WORKSPACE", "~/.openclaw/workspace"))
 DIRS = {"memory": "note", "projects": "project", "knowledge": "knowledge"}   # folder -> memory source

@@ -33,9 +33,9 @@ closed connection (which reads as a blank reply):
 """
 import json, os, re, select, socket, subprocess, threading, time, urllib.request
 
-LISTEN_PORT = int(os.environ.get("SHIM_PORT", "19080"))
-BACKEND     = ("127.0.0.1", int(os.environ.get("RAG_PORT", "9081")))   # memory proxy, which forwards to llama
-LLAMA_HEALTH = "http://127.0.0.1:%s/health" % os.environ.get("LLAMA_PORT", "9080")
+LISTEN_PORT = int(os.environ.get("SHIM_PORT", "19180"))
+BACKEND     = ("127.0.0.1", int(os.environ.get("RAG_PORT", "9181")))   # memory proxy, which forwards to llama
+LLAMA_HEALTH = "http://127.0.0.1:%s/health" % os.environ.get("LLAMA_PORT", "9180")
 STATE_DIR   = os.path.expanduser(os.environ.get("STATE_DIR", "~/.local/state/local-agent"))
 DRAIN_FLAG  = os.path.join(STATE_DIR, "llama-draining")
 LOG         = os.path.join(STATE_DIR, "ready-proxy.log")
@@ -76,6 +76,15 @@ def last_log_line():
         return ""
 
 
+def gpu_busy():
+    """The plain warning bin/llama-up.sh leaves when the graphics card was too full to start the model, or ''."""
+    try:
+        with open(os.path.join(STATE_DIR, "gpu-busy"), encoding="utf-8") as f:
+            return f.read().strip()
+    except OSError:
+        return ""
+
+
 def model_start():
     """Start a stopped model. Returns None while it is starting (keep waiting), or a message if the start failed."""
     with _start_lock:
@@ -87,6 +96,9 @@ def model_start():
             logf("model start finished, exit %s" % p.returncode)
         rc = _start["rc"]
         if rc not in (None, 0, 75) and time.time() - _start["done"] < START_RETRY:
+            busy = gpu_busy()
+            if busy:          # bin/llama-up.sh found the card full and named what is on it
+                return "The local model could not start. " + busy
             return ("The local model is not loaded and could not start: %s. Usually a game or another program is using "
                     "the graphics card. Close it and send the message again (or restart Windows)." % (last_log_line() or "see " + START_LOG))
         if time.time() - _start["at"] < 20:

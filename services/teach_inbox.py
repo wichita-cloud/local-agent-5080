@@ -24,7 +24,7 @@ import datetime as dt, fcntl, importlib.util, json, os, re, shutil, subprocess, 
 HERE = os.path.dirname(os.path.abspath(__file__))
 WS = os.path.expanduser(os.environ.get("OPENCLAW_WORKSPACE", "~/.openclaw/workspace"))
 STATE_DIR = os.path.expanduser(os.environ.get("STATE_DIR", "~/.local/state/local-agent"))
-PORT = os.environ.get("MEMORY_PORT", "5766")
+PORT = os.environ.get("MEMORY_PORT", "5866")
 STABLE_S, EXTS = 25, (".md", ".txt", ".markdown")
 TEMP = re.compile(r"(^~\$|\.tmp$|\.part$|\.crdownload$|\.download$|^desktop\.ini$|^thumbs\.db$|^\.|\.log$|^README\.txt$|"
                   r"^results\.txt$)", re.I)

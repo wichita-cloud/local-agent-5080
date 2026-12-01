@@ -23,7 +23,7 @@ Everything is bash and small Python programs. There is no build step, and every 
 | `bin/model.sh` | `list`, `current`, `use <profile>` (switch + reconfigure + restart), `download <profile>` (model, vision projector, MTP layer), `tune <profile> k=v…` (per-model adjustments, rollback on failure), `bench`. |
 | `bin/mtp-graft.py` | Adds a model's MTP layer (range-downloaded from an MTP build of the same model) to a GGUF that lacks it, as a new file. Called by `model.sh download` for profiles with `MTP_DONOR_URL`. |
 | `bin/console-up.sh` | Start the web console if it isn't running. |
-| `console/server.py` | :18800. The web console (Health / Models / Character). Standard library only, system python3. Runs `bin/` scripts as jobs; never holds logic the scripts don't have. See `docs/CONSOLE.md`. |
+| `console/server.py` | :18950. The web console (Health / Models / Character). Standard library only, system python3. Runs `bin/` scripts as jobs; never holds logic the scripts don't have. See `docs/CONSOLE.md`. |
 | `console/index.html` | The console page. One file, vanilla JS, no build step. |
 | `characters/<preset>/` | Agent personality presets (`SOUL.md`, `IDENTITY.md`, `AGENTS.md`, …). `default/` is seeded into an empty workspace by `install.sh`. |
 | `bin/services-up.sh` | Start memory service, memory proxy and readiness gate (idempotent, one instance each). |
@@ -34,12 +34,12 @@ Everything is bash and small Python programs. There is no build step, and every 
 | `bin/verify.sh` | Layered health report. Fixes nothing. Exit 0 only if every layer passes. |
 | `bin/bench.sh` | Real speed test with a large, uncacheable prompt. Compares the result to the profile's expected numbers. |
 | `bin/gpu-release.sh` / `bin/gpu-restore.sh` | Game mode: free the 5080, then bring the model back and prove it's fast. |
-| `services/ready_proxy.py` | :19080. Holds connections while llama is loading, then splices raw TCP to the memory proxy. |
-| `services/rag_proxy.py` | :9081. Adds strong memory hits to the last user message, then streams through to llama. Fails open. |
+| `services/ready_proxy.py` | :19180. Holds connections while llama is loading, then splices raw TCP to the memory proxy. |
+| `services/rag_proxy.py` | :9181. Adds strong memory hits to the last user message, then streams through to llama. Fails open. |
 | `bin/upgrade-selftest.sh` | Installs the last public release, upgrades it to this code (git pull + install.sh, same terminal) and checks that settings, files and search plugins survive. Changes the machine it runs on: CI or a throwaway container only. Run it after touching install.sh, lib.sh or gateway-up.sh. |
 | `services/chatpath_selftest.py` | Starts the real readiness gate and memory proxy between a stand-in model and memory service and sends requests through them (24 checks: whole streamed reply, slow first token, where the memory goes, fail-open, game mode, traces hold no text). Needs no GPU; CI runs it. If you change either program, run it. |
 | `services/memory_selftest.py` | Runs the real memory service on a throwaway store with the two neural models replaced by word-overlap stand-ins (26 checks: one memory per text, copy before delete, restore only from its own folder, health never waits). Needs the service venv (chromadb); CI runs it on both Ubuntu versions. |
-| `services/memory_service.py` | :5766. ChromaDB + BGE-M3 embeddings + bge-reranker, CPU only. `/query`, `/store`, `/health`. |
+| `services/memory_service.py` | :5866. ChromaDB + BGE-M3 embeddings + bge-reranker, CPU only. `/query`, `/store`, `/health`. |
 | `guards/decode-floor.sh` | Cron guard: alarms if decode slows past a floor or free VRAM drops below a floor. |
 | `guards/services-watchdog.sh` | Cron guard: restarts a dead service (never llama; see game mode). |
 | `guards/crontab.example` | The cron entries `install.sh` installs. |

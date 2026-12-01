@@ -35,7 +35,7 @@ import datetime as dt, gc, hashlib, json, math, os, sys, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote_plus, urlparse
 
-PORT      = int(os.environ.get("MEMORY_PORT", "5766"))
+PORT      = int(os.environ.get("MEMORY_PORT", "5866"))
 DB_PATH   = os.path.expanduser(os.environ.get("MEMORY_DB", "~/.local/share/local-agent/memory-db"))
 RERANK_ON = os.environ.get("MEM_RERANK", "1") != "0"
 EMBED_MODEL, RERANK_MODEL = "BAAI/bge-m3", "BAAI/bge-reranker-base"

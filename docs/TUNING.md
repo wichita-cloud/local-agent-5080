@@ -19,7 +19,7 @@ Several "obvious" optimizations turned out to be harmful. They're listed so you 
 | `-b 512` | fine | larger -b didn't speed prefill on this model |
 | `-fa on` | yes | flash attention |
 | `--parallel 1` | yes | one conversation slot; all the VRAM goes to one context |
-| same port inside and outside the container | yes | with two containers both publishing internal :8080, Docker Desktop can route :9080 to the wrong one |
+| same port inside and outside the container | yes | with two containers both publishing internal :8080, Docker Desktop can route :9180 to the wrong one |
 
 ## Things that look like improvements and aren't
 

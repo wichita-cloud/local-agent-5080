@@ -22,7 +22,7 @@ bin/voice-install.sh        # or: console → Voice → Install voice   (~4.5 GB
   the agent reads them. `VOICE_REPLIES` in `config/stack.env` sets when it answers by voice:
   `inbound` (default: when you sent a voice note), `always`, or `off`.
 
-The browser dashboard (`:18789`) shows text only. It has no audio player; use the console's Voice tab to listen.
+The browser dashboard (`:18889`) shows text only. It has no audio player; use the console's Voice tab to listen.
 
 ## Speed (measured on a Ryzen 9 9900X, 8 cores)
 | Engine (`VOICE_ENGINE`) | Speed | A 10-second reply takes | Notes |

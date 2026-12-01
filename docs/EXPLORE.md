@@ -37,7 +37,7 @@ Then try:
 ## 3. Your own knowledge base
 - Drop text notes into the workspace's `memory/` folder (one fact or one topic per file works well), press
   *Re-index the notes folder*, then ask questions that need them.
-- See what memory retrieves: `curl "http://127.0.0.1:5766/query?text=your+question&n=5"`. That's exactly what gets
+- See what memory retrieves: `curl "http://127.0.0.1:5866/query?text=your+question&n=5"`. That's exactly what gets
   added to the prompt. Rephrase your notes and watch the ranking change.
 - Everything stays in `~/.local/share/local-agent/memory-db`. Nothing about it is uploaded anywhere.
 
@@ -61,7 +61,7 @@ Then try:
 - **Go offline:** unplug the network (or disable Wi-Fi) and chat. Everything works except web search and web pages.
 - **Watch the hardware:** `nvidia-smi -l 1` while it answers shows the GPU working and the power it draws. Work out
   how many watt-hours a long conversation costs.
-- **Look inside:** llama.cpp exposes metrics at `http://localhost:9080/metrics`; the logs are in
+- **Look inside:** llama.cpp exposes metrics at `http://localhost:9180/metrics`; the logs are in
   `~/.local/state/local-agent/`; the agent's settings are plain JSON in `~/.openclaw/`.
 
 ## 8. Build on it

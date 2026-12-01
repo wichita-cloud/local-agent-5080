@@ -24,10 +24,10 @@ _cfg="$REPO/config/stack.env"
 set -a; . "$_cfg"; set +a
 [ -f "$REPO/config/secrets.env" ] && { set -a; . "$REPO/config/secrets.env"; set +a; }
 # Defaults for settings added after the first release, so an older config/stack.env keeps working under `set -u`.
-export CONSOLE_PORT="${CONSOLE_PORT:-18800}" OPENCLAW_WORKSPACE="${OPENCLAW_WORKSPACE:-$HOME/.openclaw/workspace}"
+export CONSOLE_PORT="${CONSOLE_PORT:-18950}" OPENCLAW_WORKSPACE="${OPENCLAW_WORKSPACE:-$HOME/.openclaw/workspace}"
 # Tools never offered to the model (bin/gateway-up.sh). ${VAR-default}, not :-, so TOOLS_DENY="" in stack.env means "offer all".
 export TOOLS_DENY="${TOOLS_DENY-sessions_spawn sessions sessions_send sessions_list sessions_yield session_status secrets presence agents_wait agents_list subagents conversations_turn conversations_list conversations_send skills_read github_identity_status}"
-export VOICE_PORT="${VOICE_PORT:-8880}" VOICE_ENGINE="${VOICE_ENGINE:-nano}" VOICE_CPUSET="${VOICE_CPUSET:-8-15}"   SEARXNG_PORT="${SEARXNG_PORT:-18888}" SEARCH_SHIM_PORT="${SEARCH_SHIM_PORT:-18890}" OUTBOUND_GUARD_PORT="${OUTBOUND_GUARD_PORT:-18892}" SECURITY_PROFILE="${SECURITY_PROFILE:-standard}" WEB_ACCESS="${WEB_ACCESS:-on}" SANDBOX_NETWORK="${SANDBOX_NETWORK:-off}" SHARED_FOLDERS="${SHARED_FOLDERS:-}" SANDBOX_IMAGE="${SANDBOX_IMAGE:-local-agent-sandbox:1}"   STT_PORT="${STT_PORT:-8890}" STT_MODEL="${STT_MODEL:-small.en}" VOICE_NAME="${VOICE_NAME:-default}" VOICE_REPLIES="${VOICE_REPLIES:-inbound}"   VOICE_VENV="${VOICE_VENV:-$HOME/.local/share/local-agent/voice-venv}" VOICE_DIR="${VOICE_DIR:-$HOME/.local/share/local-agent/voices}"
+export VOICE_PORT="${VOICE_PORT:-8880}" VOICE_ENGINE="${VOICE_ENGINE:-nano}" VOICE_CPUSET="${VOICE_CPUSET:-8-15}"   SEARXNG_PORT="${SEARXNG_PORT:-18888}" SEARCH_SHIM_PORT="${SEARCH_SHIM_PORT:-18990}" OUTBOUND_GUARD_PORT="${OUTBOUND_GUARD_PORT:-18892}" SECURITY_PROFILE="${SECURITY_PROFILE:-standard}" WEB_ACCESS="${WEB_ACCESS:-on}" SANDBOX_NETWORK="${SANDBOX_NETWORK:-off}" SHARED_FOLDERS="${SHARED_FOLDERS:-}" SANDBOX_IMAGE="${SANDBOX_IMAGE:-local-agent-sandbox:1}"   STT_PORT="${STT_PORT:-8890}" STT_MODEL="${STT_MODEL:-small.en}" VOICE_NAME="${VOICE_NAME:-default}" VOICE_REPLIES="${VOICE_REPLIES:-inbound}"   VOICE_VENV="${VOICE_VENV:-$HOME/.local/share/local-agent/voice-venv}" VOICE_DIR="${VOICE_DIR:-$HOME/.local/share/local-agent/voices}"
 
 # The OpenClaw release this code is written and tested against (patches/openclaw-<release>/ match it exactly). Set here,
 # not in config/stack.env, so an older settings file can't pin an older OpenClaw. OPENCLAW_VERSION is cleared because
@@ -119,7 +119,7 @@ port_listening() { ss -tln 2>/dev/null | grep -qE "[:.]$1\b"; }
 port_pid() { ss -lntpH "sport = :$1" 2>/dev/null | grep -oP 'pid=\K[0-9]+' | head -1; }
 
 # Windows-side nvidia-smi sees the real adapter (inside WSL, free memory can read differently).
-SMI_WIN=/mnt/c/Windows/System32/nvidia-smi.exe
+SMI_WIN="${SMI_WIN:-/mnt/c/Windows/System32/nvidia-smi.exe}"   # overridable for bin/gpu-busy-selftest.sh
 vram_free_mib() {
   local v
   # </dev/null matters: a Windows .exe called from WSL can swallow the rest of a script on stdin.
@@ -131,6 +131,17 @@ vram_free_mib() {
 llama_healthy() { curl -s -m 3 "http://127.0.0.1:$LLAMA_PORT/health" 2>/dev/null | grep -q '"status" *: *"ok"'; }
 
 docker_ok() { timeout 20 docker info >/dev/null 2>&1; }
+
+# Other running containers that use the graphics card: another AI model, usually from another program or another Linux on
+# this PC (Docker Desktop runs every Linux's containers on the same card). Empty when there are none. llama-up.sh names
+# them when the card is too full, so "not enough graphics memory" says WHAT is in the way.
+gpu_others() {
+  local ids; ids=$(timeout 20 docker ps -q 2>/dev/null) || return 0
+  [ -n "$ids" ] || return 0
+  # shellcheck disable=SC2086   # one id per word
+  timeout 20 docker inspect -f '{{.Name}} {{json .HostConfig.DeviceRequests}}' $ids 2>/dev/null \
+    | awk -v me="/$LLAMA_CONTAINER" '$1 != me && /"gpu"/ { sub(/^\//, "", $1); print $1 }' | paste -sd, - | sed 's/,/, /g'
+}
 # Docker Desktop is running on Windows, but has disconnected THIS Ubuntu. It does that by itself when a connected Ubuntu
 # is shut down or crashes while Docker runs (wsl --shutdown, wsl --terminate, out of memory): it logs "exited
 # unexpectedly" and removes the distro from Settings → Resources → WSL integration. Measured 2026-10-29. Then there is no

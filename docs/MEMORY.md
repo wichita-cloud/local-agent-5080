@@ -40,7 +40,7 @@ Two safeguards, because a file that loses its contents by accident must never ta
 
 Undo a retirement (the memory service only reads files in its archive folder):
 ```bash
-curl -s -X POST localhost:5766/restore -H 'Content-Type: application/json' -d '{"file": "retired-2026-10-26.jsonl"}'
+curl -s -X POST localhost:5866/restore -H 'Content-Type: application/json' -d '{"file": "retired-2026-10-26.jsonl"}'
 ```
 (`"ids": [...]` restores only some; your port is `MEMORY_PORT` in `config/stack.env`.)
 

@@ -2,17 +2,17 @@
 
 ```
  Windows 11
- ├─ Browser ──────────────► http://localhost:18789  chat (WSL localhost forwarding)
- │          └────────────► http://localhost:18800  console: health, models, character, voice
+ ├─ Browser ──────────────► http://localhost:18889  chat (WSL localhost forwarding)
+ │          └────────────► http://localhost:18950  console: health, models, character, voice
  ├─ Docker Desktop (WSL2 backend)
- │    └─ container local-llama  (llama.cpp server-cuda, pinned by digest)  :9080 ── GPU (RTX 5080)
+ │    └─ container local-llama  (llama.cpp server-cuda, pinned by digest)  :9180 ── GPU (RTX 5080)
  └─ WSL2: Ubuntu 22.04
-      ├─ OpenClaw gateway        :18789  (node, 127.0.0.1)  agent loop, tools, dashboard
+      ├─ OpenClaw gateway        :18889  (node, 127.0.0.1)  agent loop, tools, dashboard
       │      │ OpenAI-compatible /v1/chat/completions (provider "ollama", api openai-completions)
-      ├─ ready_proxy.py          :19080  gate on llama /health, then raw TCP splice
-      ├─ rag_proxy.py            :9081   add memories to the last user message, stream through
-      ├─ memory_service.py       :5766   ChromaDB + BGE-M3 + reranker (CPU)
-      ├─ console/server.py       :18800  web console (system python3, stdlib only; runs the bin/ scripts)
+      ├─ ready_proxy.py          :19180  gate on llama /health, then raw TCP splice
+      ├─ rag_proxy.py            :9181   add memories to the last user message, stream through
+      ├─ memory_service.py       :5866   ChromaDB + BGE-M3 + reranker (CPU)
+      ├─ console/server.py       :18950  web console (system python3, stdlib only; runs the bin/ scripts)
       ├─ voice_server.py         :8880   optional: text-to-speech + voice cloning (Chatterbox, CPU cores 8-15, own venv)
       ├─ stt_server.py           :8890   optional: speech-to-text (faster-whisper, same venv and cores; mic button + voice notes in)
       └─ cron: guards/services-watchdog.sh (1 min), guards/decode-floor.sh (5 min), memory_ingest (10 min, new text only)
@@ -20,7 +20,7 @@
 
 ## Request path (one chat turn)
 1. You type in the dashboard. OpenClaw assembles the prompt (its system prompt + your workspace instruction files +
-   history + your message) and POSTs to `http://127.0.0.1:19080/v1/chat/completions` asking for `local-model`.
+   history + your message) and POSTs to `http://127.0.0.1:19180/v1/chat/completions` asking for `local-model`.
 2. **ready_proxy** checks llama's `/health`. If llama is loading (restart, model switch), it holds the connection for up to 240 s
    (`READY_TIMEOUT`; a cold 27B load takes 144-185 s) instead of failing the turn. Then it splices raw bytes to the memory
    proxy. If the model is stopped (after a Windows restart or a crash, not game mode), a chat message starts it

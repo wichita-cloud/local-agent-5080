@@ -35,19 +35,34 @@ log "removing any existing $LLAMA_CONTAINER container"
 docker rm -f "$LLAMA_CONTAINER" >/dev/null 2>&1 || true
 
 log "waiting for the GPU to release (need ${MIN_FREE_MIB} MiB free)"
-free=""
-for _ in $(seq 1 30); do
+# Not enough graphics memory: say so in plain words and name what is in the way. The last line is the whole warning,
+# because the readiness gate shows the last line of this script's output in the chat (services/ready_proxy.py), and the
+# console shows $STATE_DIR/gpu-busy. Another AI model on the card is not going away by itself, so that case does not wait
+# the full minute a just-stopped container may need to hand its memory back.
+busy="$STATE_DIR/gpu-busy"
+free=""; others=""
+for i in $(seq 1 "${GPU_WAIT_TRIES:-30}"); do   # GPU_WAIT_TRIES: the self-test does not wait a minute
   free=$(vram_free_mib)
   [ -n "$free" ] && [ "$free" -ge "$MIN_FREE_MIB" ] && break
+  if [ "$i" = 3 ]; then others=$(gpu_others); [ -n "$others" ] && break; fi
   sleep 2
 done
 if [ -z "$free" ]; then
   warn "could not read free VRAM (nvidia-smi unavailable). Launching anyway; check bin/verify.sh afterwards"
 elif [ "$free" -lt "$MIN_FREE_MIB" ]; then
-  warn "only ${free} MiB free (want ${MIN_FREE_MIB}). Something else is using the 5080."
-  warn "Run windows\\gpu-check.ps1. If the display or a browser is on the NVIDIA GPU, llama will spill to system RAM and run ~6x slower."
-  [ "${FORCE:-0}" = 1 ] || die "refusing to launch into a full GPU (FORCE=1 to override)"
+  [ -n "$others" ] || others=$(gpu_others)
+  need_gb=$(awk -v m="$MIN_FREE_MIB" 'BEGIN{printf "%.1f", m/1024}'); free_gb=$(awk -v m="$free" 'BEGIN{printf "%.1f", m/1024}')
+  if [ -n "$others" ]; then
+    msg="Not enough graphics memory: another AI model is already on this graphics card ($others), leaving ${free_gb} GB free; this model needs ${need_gb} GB. Two big models do not fit on one card. Stop that one first (it belongs to another program or another Linux on this PC), then start BoomerGT again."
+  else
+    msg="Not enough graphics memory: only ${free_gb} GB free on the graphics card; this model needs ${need_gb} GB. A game, another AI program or the display is using it. Close it, then start BoomerGT again (windows\\gpu-check.ps1 shows what is using the card)."
+  fi
+  mkdir -p "$STATE_DIR" 2>/dev/null; printf '%s\n' "$msg" > "$busy"
+  warn "If the display or a browser is on the NVIDIA GPU, llama spills to system RAM and runs ~6x slower."
+  [ "${FORCE:-0}" = 1 ] || die "$msg"
+  warn "FORCE=1: launching anyway"
 else
+  rm -f "$busy"
   ok "free VRAM before launch: ${free} MiB"
 fi
 sleep 2

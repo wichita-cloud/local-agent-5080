@@ -51,9 +51,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import requests
 
-LISTEN_PORT = int(os.environ.get("RAG_PORT", "9081"))
-UPSTREAM    = "http://127.0.0.1:%s" % os.environ.get("LLAMA_PORT", "9080")
-MEMORY_URL  = "http://127.0.0.1:%s/query" % os.environ.get("MEMORY_PORT", "5766")
+LISTEN_PORT = int(os.environ.get("RAG_PORT", "9181"))
+UPSTREAM    = "http://127.0.0.1:%s" % os.environ.get("LLAMA_PORT", "9180")
+MEMORY_URL  = "http://127.0.0.1:%s/query" % os.environ.get("MEMORY_PORT", "5866")
 STATE_DIR   = os.path.expanduser(os.environ.get("STATE_DIR", "~/.local/state/local-agent"))
 LOG          = os.path.join(STATE_DIR, "rag-proxy.log")
 DISABLE_FLAG = os.path.join(STATE_DIR, "rag-proxy.disable")

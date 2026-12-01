@@ -13,7 +13,7 @@ Start with `bin/verify.sh` and fix the **lowest** failing layer first.
 | Every follow-up turn takes 4-5 s before it starts | normal for hybrid models (re-read from the last 8k checkpoint) | move content that changes each turn to the end of the prompt |
 | Prefill ~90 tok/s instead of ~1,600, high CPU | `docker logs local-llama \| grep "graph splits"` > 2 | on the stack-wide pinned build, `-ctv` must be q8_0 (never q4_0); on any build, never q8_0 K with q4_0 V; check free VRAM |
 | Prefill drops to ~85 tok/s and decode slows ~25% **right after changing `LLAMA_IMAGE`** to a newer build | `docker logs local-llama \| grep fit_params` shows "failed to fit params to free device memory" | newer builds fit the model automatically with a 1 GiB reserve, and with `-ngl 99` forced they spill instead. Add `-fit off` to the profile's `EXTRA_ARGS` (as the 64k and MTP profiles do), then `bin/bench.sh` |
-| The agent says it can't see a photo | `docker logs local-llama \| grep mmproj`; `curl -s localhost:9080/props` → `"vision": true`? | use a profile that sees images (`qwen3.5-27b-iq4xs-64k`, `qwen3.5-27b-mtp`) and run `bin/model.sh download <profile>` to fetch its projector, then switch to it again (gateway-up.sh only tells OpenClaw about images when llama serves them) |
+| The agent says it can't see a photo | `docker logs local-llama \| grep mmproj`; `curl -s localhost:9180/props` → `"vision": true`? | use a profile that sees images (`qwen3.5-27b-iq4xs-64k`, `qwen3.5-27b-mtp`) and run `bin/model.sh download <profile>` to fetch its projector, then switch to it again (gateway-up.sh only tells OpenClaw about images when llama serves them) |
 | MTP profile decode no faster than the default | `docker logs local-llama \| grep -i draft` | the file must be the built `…-mtp.gguf` (`bin/model.sh download qwen3.5-27b-mtp`); speed-up is largest on predictable text, smallest on creative writing |
 | Decode slow and CPU-bound with VRAM free | model partly on CPU: `-ngl` too low or the file is too big for the card | use a profile that fits |
 
@@ -23,7 +23,7 @@ Start with `bin/verify.sh` and fix the **lowest** failing layer first.
 | Long turns die with no error; short ones fine | something on the path has a timeout shorter than first-token time | ready_proxy must clear its socket timeouts (it does; don't remove those lines) |
 | Turn fails right after a model restart with "still loading" | `cat ~/.local/state/local-agent/ready-proxy.log` for "gate timeout" | model took >240 s to load; wait and retry, or raise READY_TIMEOUT in `config/stack.env` |
 | Agent says it "couldn't check its memory" | `grep FAILED ~/.local/state/local-agent/rag-proxy.log`; `bin/verify.sh` counts them | the lookup timed out twice. Usually right after a model load or with every CPU core busy; repeated failures mean the memory service is stuck (the watchdog restarts it) |
-| Agent says it has no information about something recent, or offers to search instead of searching | `openclaw config get tools.web.search.enabled`; `curl -s localhost:18890/health` | `false` or no answer: search isn't running (`bin/searxng.sh up`), then start a new chat (`/new`). If search is on, check that `SEARCH_NUDGE` isn't `0` |
+| Agent says it has no information about something recent, or offers to search instead of searching | `openclaw config get tools.web.search.enabled`; `curl -s localhost:18990/health` | `false` or no answer: search isn't running (`bin/searxng.sh up`), then start a new chat (`/new`). If search is on, check that `SEARCH_NUDGE` isn't `0` |
 | Dashboard chat shows a lot of tool activity | finished turns fold it under **Worked for …** above the answer | click that line to open or close it; the chat view menu's **Keep commentary** controls what stays visible |
 | `CUDA error: device not ready` / RemoteDisconnected on long prompts | context or ubatch too big for the VRAM left | lower CTX, keep UBATCH 128 (STABILITY.md) |
 | Container crash-loops with "failed to fit params to free device memory" | relaunched before the previous CUDA context freed | `bin/llama-up.sh` (it waits); don't `docker restart` in a loop |
@@ -45,11 +45,11 @@ Start with `bin/verify.sh` and fix the **lowest** failing layer first.
 ## Agent / dashboard
 | Symptom | First check | Fix |
 |---|---|---|
-| Dashboard "token mismatch" / unauthorized | token changed | open the URL `bin/gateway-up.sh` prints; if needed, clear site data for localhost:18789 |
+| Dashboard "token mismatch" / unauthorized | token changed | open the URL `bin/gateway-up.sh` prints; if needed, clear site data for localhost:18889 |
 | Gateway won't start | `tail ~/.local/state/local-agent/gateway.log` | `bin/gateway-up.sh` (re-applies all config) |
 | Agent says "good morning" at night | USER_TIMEZONE empty and system TZ is UTC | set USER_TIMEZONE, `bin/gateway-up.sh` |
 | Context-overflow errors | `bin/verify.sh` layer 5: contextWindow ≠ llama -c | `bin/gateway-up.sh` rewrites it from the profile |
-| Agent "forgot" things | memory service up? `curl localhost:5766/health` count > 0? `tail ~/.local/state/local-agent/ingest.log` | notes in `memory/`, `projects/`, `knowledge/` become memories every 10 minutes (docs/MEMORY.md); a fact told only in chat is remembered once the agent writes it down. Lost files: `bin/backup.sh restore <name>` |
+| Agent "forgot" things | memory service up? `curl localhost:5866/health` count > 0? `tail ~/.local/state/local-agent/ingest.log` | notes in `memory/`, `projects/`, `knowledge/` become memories every 10 minutes (docs/MEMORY.md); a fact told only in chat is remembered once the agent writes it down. Lost files: `bin/backup.sh restore <name>` |
 | A taught note says NOT FOUND or WEAK for a section | `Documents\Teach my agent\done\<note>.log` | put the key fact and names in that section's heading and first sentence, then drop the note again (docs/MEMORY.md) |
 | `ingest.log` says "NOT RETIRING ANYTHING" | `bin/verify.sh` (empty files?), `bin/backup.sh list` | many of the agent's files were emptied or deleted at once; memories were kept on purpose. If you didn't do it, `bin/backup.sh restore <name>` |
 

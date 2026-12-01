@@ -20,7 +20,7 @@ itself while the model is answering someone.
 """
 import datetime as dt, json, os, statistics, sys, time, urllib.parse, urllib.request
 
-PORT = os.environ.get("MEMORY_PORT", "5766")
+PORT = os.environ.get("MEMORY_PORT", "5866")
 STATE_DIR = os.path.expanduser(os.environ.get("STATE_DIR", "~/.local/state/local-agent"))
 HIST = os.path.join(STATE_DIR, "memory-eval.jsonl")
 ALARM = os.path.join(STATE_DIR, "memory-eval.ALARM")
@@ -36,7 +36,7 @@ def get(path, timeout=120):
 def chat_in_progress():
     """True if the model is answering someone right now (don't compete with a person for the memory lock)."""
     try:
-        with urllib.request.urlopen("http://127.0.0.1:%s/slots" % os.environ.get("LLAMA_PORT", "9080"), timeout=5) as r:
+        with urllib.request.urlopen("http://127.0.0.1:%s/slots" % os.environ.get("LLAMA_PORT", "9180"), timeout=5) as r:
             return any(s.get("is_processing") for s in json.loads(r.read()))
     except Exception:
         return False

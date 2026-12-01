@@ -10,7 +10,7 @@ searches in its log (bin/privacy-check.sh reads it).
   GET /health                         {"status": "ok", "searxng": true}
 
 Behaviour worth knowing:
-  * Listens on 127.0.0.1 only ($SEARCH_SHIM_PORT, default 18890). Nothing else on the network can use it.
+  * Listens on 127.0.0.1 only ($SEARCH_SHIM_PORT, default 18990). Nothing else on the network can use it.
   * It never logs the search words, only counts.
   * Recency: words like "latest", "last week", "yesterday",
     "tonight", "score" narrow the search to recent results (day, week or month) and add the news category. If that leaves
@@ -20,7 +20,7 @@ Behaviour worth knowing:
 import json, os, re, sys, threading, time, urllib.parse, urllib.request, urllib.error
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-PORT = int(os.environ.get("SEARCH_SHIM_PORT", "18890"))
+PORT = int(os.environ.get("SEARCH_SHIM_PORT", "18990"))
 SEARX = "http://127.0.0.1:%s" % os.environ.get("SEARXNG_PORT", "18888")
 PER_HOUR = int(os.environ.get("SEARCH_SHIM_PER_HOUR", "60"))
 MAX_RESULTS = 8

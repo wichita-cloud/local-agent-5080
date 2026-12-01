@@ -1,6 +1,6 @@
 # The console: health, models, character
 
-Open **http://localhost:18800** in a browser on Windows (or double-click `windows\Agent-Console.bat`).
+Open **http://localhost:18950** in a browser on Windows (or double-click `windows\Agent-Console.bat`).
 It starts with the other services (`bin/services-up.sh`), and the watchdog restarts it if it dies.
 
 The console is a thin layer over the `bin/` scripts. Every button that changes something runs one of them and shows

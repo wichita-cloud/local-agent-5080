@@ -3,6 +3,25 @@
 What changed, and why. Every fix here was found by running the stack, not by reading code alone; the "found" notes say
 how. Newest first. Dates are UTC.
 
+## 2026-12-01
+
+### Its own ports by default; a plain warning when another AI model already fills the graphics card
+Found on a PC that also runs another OpenClaw agent in a second WSL Linux: every WSL Linux shares one network, so two
+stacks on the same ports collide, and two big models on one 16 GB card starved each other (an idle BoomerGT model held
+memory for four days; WSL stopped taking new sessions until it was stopped).
+- **New defaults** (only for new installs; an existing `config/stack.env` keeps its ports): model 9180, readiness gate
+  19180, memory proxy 9181, memory service 5866, gateway and dashboard 18889, console 18950, search shim 18990. The old
+  ones (9080, 19080, 9081, 5766, 18789, 18800, 18890) are OpenClaw's and a common hand-built stack's. Docs updated.
+- **Not enough graphics memory, in plain words.** `bin/llama-up.sh` already refused to start into a full card, but
+  said only "something else is using the 5080" after a minute's wait. It now names the other AI model containers on the
+  card (any Linux's, through Docker), stops waiting after a few seconds when one is there (it is not going away by
+  itself), and saves the warning in `$STATE_DIR/gpu-busy`. The chat shows it when a message tries to load the model
+  (`services/ready_proxy.py`), and the console's Health page shows it. A successful start clears it; `FORCE=1` still
+  overrides.
+- Tests: `bin/gpu-busy-selftest.sh` (new, in CI) runs `llama-up.sh` on a scratch copy with stand-ins for docker and
+  nvidia-smi: another model on the card, a full card with nothing in Docker, enough memory, `FORCE=1`, and what the
+  readiness gate reads.
+
 ## 2026-11-29
 
 ### Setup: one page instead of four; any GGUF model as "Custom"

@@ -73,7 +73,7 @@ measured on that one.
 | Longer: 64k profile | the same 27B at **64k context** with 4-bit cache, same chat speed ([docs/MODELS.md](docs/MODELS.md)) |
 | Sees images | the 64k and MTP profiles read photos and screenshots you send; the image encoder runs on the CPU, so it costs no GPU memory |
 | Private by design | the model, your chats and the agent's memory stay on this PC; nothing on your network can reach them; it works with the network unplugged. Check it yourself with `bin/privacy-check.sh` ([docs/SECURITY.md](docs/SECURITY.md#what-leaves-your-pc)) |
-| Web console | `http://localhost:18800`: is it running optimally, switch or download models, edit the agent's character |
+| Web console | `http://localhost:18950`: is it running optimally, switch or download models, edit the agent's character |
 | Switching models | one click in the console, or `bin/model.sh use <profile>`; nothing else needs editing |
 | Voice (optional add-on) | talk to the agent with the microphone (local speech-to-text) and hear it answer in a voice you choose or clone from a 10-30 s recording; all local, on spare CPU cores ([docs/VOICE.md](docs/VOICE.md)) |
 | Memory you can manage | its notes become memories within 10 minutes; drop notes into a "Teach my agent" folder and it reports which sections it will recall; outdated memories are retired (with undo); nightly verified backups with a restore command ([docs/MEMORY.md](docs/MEMORY.md)) |
@@ -160,7 +160,7 @@ bin/bench.sh            # measures real decode/prefill speed against the profile
 Open the dashboard URL that `gateway-up.sh` prints, from a browser on Windows. That's where you chat.
 
 ### 3. Make it yours
-Open the console at **http://localhost:18800** (or copy `windows\Agent-Console.bat` to your desktop) → **Character**.
+Open the console at **http://localhost:18950** (or copy `windows\Agent-Console.bat` to your desktop) → **Character**.
 Give the agent a name and a personality with the Quick builder, or load a preset, then tell it about yourself in `USER.md`.
 Everything is plain Markdown; see [docs/CONSOLE.md](docs/CONSOLE.md).
 
@@ -189,15 +189,15 @@ knowledge base, plus exactly where your data lives and what (if anything) goes o
 ## How it fits together
 
 ```
- Browser (Windows) ──► OpenClaw gateway :18789 (WSL, loopback)
+ Browser (Windows) ──► OpenClaw gateway :18889 (WSL, loopback)
                               │  OpenAI-compatible API
                               ▼
-                     readiness gate :19080   holds requests while llama (re)loads, then splices raw TCP
+                     readiness gate :19180   holds requests while llama (re)loads, then splices raw TCP
                               ▼
-                     memory proxy  :9081     adds relevant memories to the user turn (fails open)
-                              │      └──────► memory service :5766  (BGE-M3 + reranker, CPU, ChromaDB)
+                     memory proxy  :9181     adds relevant memories to the user turn (fails open)
+                              │      └──────► memory service :5866  (BGE-M3 + reranker, CPU, ChromaDB)
                               ▼
-                     llama.cpp     :9080     Docker, GPU, the model
+                     llama.cpp     :9180     Docker, GPU, the model
 ```
 Full walkthrough: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 

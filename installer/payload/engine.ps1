@@ -430,7 +430,7 @@ echo files ready
   # 13. addresses, shortcuts, uninstall entry
   Prog 97 'Making shortcuts'
   $dash = ''; $cons = ''
-  $raw = & wsl.exe -d $Distro -u agent --exec /bin/bash -lc "cd ~/local-agent-5080 && . bin/lib.sh >/dev/null 2>&1; echo D=http://localhost:`${GATEWAY_PORT:-18789}/#token=`${GATEWAY_TOKEN}; echo C=http://localhost:`${CONSOLE_PORT:-18800}/" 2>$null
+  $raw = & wsl.exe -d $Distro -u agent --exec /bin/bash -lc "cd ~/local-agent-5080 && . bin/lib.sh >/dev/null 2>&1; echo D=http://localhost:`${GATEWAY_PORT:-18889}/#token=`${GATEWAY_TOKEN}; echo C=http://localhost:`${CONSOLE_PORT:-18950}/" 2>$null
   foreach ($l in $raw) { $l = Clean $l; if ($l -like 'D=*') { $dash = $l.Substring(2) }; if ($l -like 'C=*') { $cons = $l.Substring(2) } }
   if ($dash) { Emit 'RESULT' "dashboard=$dash" }
   if ($cons) { Emit 'RESULT' "console=$cons" }

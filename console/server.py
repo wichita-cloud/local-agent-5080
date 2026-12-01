@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""console/server.py: the local web console (http://localhost:18800 by default).
+"""console/server.py: the local web console (http://localhost:18950 by default).
 
 Three pages in one: Health (is it running optimally?), Models (switch / add / download), Character (edit the
 agent's personality files). It is a thin layer over the bin/ scripts. It never does anything the scripts can't,
@@ -245,13 +245,16 @@ def status():
     st = ls.get("container")
     # not loaded (after a Windows restart or a crash) is normal: the readiness gate loads it with the next chat message
     standby = st in ("exited", "created", "missing") and not os.path.exists(os.path.join(sd, "game-mode.flag"))
-    if standby:
+    busy = (read(os.path.join(sd, "gpu-busy")) or "").strip()   # left by bin/llama-up.sh when the card was too full
+    if standby and busy:
+        add("Model", "container", "warn", "not loaded: not enough graphics memory", busy)
+    elif standby:
         add("Model", "container", "skip", "not loaded: the graphics card is free",
             "It loads with your next chat message (about a minute), or run bin/up.sh.")
     else:
         add("Model", "container", "ok" if st == "running" else "fail", st or "?",
             "" if st == "running" else "Models tab → Switch to the active profile, or run bin/llama-up.sh")
-    code, body = http_get(f"http://127.0.0.1:{c.get('LLAMA_PORT', 9080)}/v1/models", 5)
+    code, body = http_get(f"http://127.0.0.1:{c.get('LLAMA_PORT', 9180)}/v1/models", 5)
     serving = code == 200 and f'"{alias}"' in body
     add("Model", f"serving {alias}", "ok" if serving else ("wait" if code == 503 else ("skip" if standby else "fail")),
         "loading…" if code == 503 else ("" if serving else f"HTTP {code}"))
@@ -266,7 +269,7 @@ def status():
         "" if splits is None or splits <= 4 else "Part of the model is on the CPU: check KV_ARGS (docs/TUNING.md) and free VRAM.")
 
     # 4 services
-    for name, port in (("memory service", c.get("MEMORY_PORT", 5766)), ("memory proxy", c.get("RAG_PORT", 9081))):
+    for name, port in (("memory service", c.get("MEMORY_PORT", 5866)), ("memory proxy", c.get("RAG_PORT", 9181))):
         code, body = http_get(f"http://127.0.0.1:{port}/health", 4)
         okk = code == 200 and re.search(r'"status"\s*:\s*"ok"', body)
         cnt = re.search(r'"count"\s*:\s*(\d+)', body)
@@ -279,7 +282,7 @@ def status():
                 "none failed" if fl.group(1) == "0" else f"{fl.group(1)} failed · last {last.group(1) if last else '?'}",
                 "" if fl.group(1) == "0" else "Those turns ran without long-term memory. Usually right after a model load "
                 "or with every CPU core busy; see rag-proxy.log.")
-    shim = c.get("SHIM_PORT", 19080)
+    shim = c.get("SHIM_PORT", 19180)
     add("Services", f"readiness gate :{shim}", "ok" if port_open(shim) else "fail", "", "" if port_open(shim) else "bin/services-up.sh")
     if voice_installed(c):          # optional add-on: a row only when it's installed
         vh = voice_health(c)
@@ -289,7 +292,7 @@ def status():
             "" if vst in ("ok", "loading") else "bin/services-up.sh (the watchdog retries every minute); see voice-server.log")
 
     # 5 agent
-    gp = c.get("GATEWAY_PORT", 18789)
+    gp = c.get("GATEWAY_PORT", 18889)
     gw_code, _ = http_get(f"http://127.0.0.1:{gp}/", 4)
     add("Agent", f"OpenClaw gateway :{gp}", "ok" if gw_code == 200 else "fail", f"HTTP {gw_code}", "" if gw_code == 200 else "bin/gateway-up.sh")
     cw = openclaw_context_window()
@@ -1019,7 +1022,7 @@ class H(BaseHTTPRequestHandler):
 
 
 def main():
-    port = int(cfg().get("CONSOLE_PORT") or 18800)
+    port = int(cfg().get("CONSOLE_PORT") or 18950)
     srv = ThreadingHTTPServer(("127.0.0.1", port), H)
     srv.daemon_threads = True
     print(f"agent console on http://localhost:{port}/", flush=True)

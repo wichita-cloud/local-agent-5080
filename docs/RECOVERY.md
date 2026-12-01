@@ -13,8 +13,8 @@ Layers depend on the ones below them. **Fix the lowest failing layer first.** Fa
 |---|---|---|
 | 1 | WSL ↔ GPU | `nvidia-smi` inside WSL |
 | 2 | Docker + GPU hook | `docker info`; verify layer 2 |
-| 3 | Model | `curl localhost:9080/v1/models` names `local-model` |
-| 4 | Services | memory, memory proxy, gate; end-to-end chat through :19080 |
+| 3 | Model | `curl localhost:9180/v1/models` names `local-model` |
+| 4 | Services | memory, memory proxy, gate; end-to-end chat through :19180 |
 | 5 | Agent | gateway HTTP 200; contextWindow = -c; patches present |
 | 6 | GPU memory | display not on the 5080; no shared-memory spill; free VRAM ≥ floor |
 | 7 | Guards | cron running; decode guard measuring and not alarming |

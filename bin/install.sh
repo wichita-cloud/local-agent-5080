@@ -16,7 +16,7 @@ set -u
 chmod +x "$REPO"/bin/*.sh "$REPO"/guards/*.sh "$REPO"/patches/*/apply.sh 2>/dev/null
 
 # An update (git pull, then this script) on an install that has data: save it first, so an update can't cost anything
-if [ -f "$STATE_DIR/install.complete" ] && curl -sf -m 5 "http://127.0.0.1:${MEMORY_PORT:-5766}/health" >/dev/null 2>&1; then
+if [ -f "$STATE_DIR/install.complete" ] && curl -sf -m 5 "http://127.0.0.1:${MEMORY_PORT:-5866}/health" >/dev/null 2>&1; then
   log "saving a backup before the update"
   "$REPO/bin/backup.sh" now pre-update | tail -1 || warn "the pre-update backup was incomplete (see ~/local-agent-backups); continuing"
 fi

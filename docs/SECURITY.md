@@ -10,7 +10,7 @@ sees it), or email BenRTX5080@proton.me.
 ## Defaults in this repo
 - The gateway, gate, memory proxy and memory service bind to **127.0.0.1** only. Windows reaches the dashboard through
   WSL's localhost forwarding; other machines on your network cannot.
-- The llama container is published by Docker Desktop on port 9080. Windows Firewall normally blocks inbound LAN access;
+- The llama container is published by Docker Desktop on port 9180. Windows Firewall normally blocks inbound LAN access;
   check yours if you're on a shared network.
 - The dashboard needs a token (in `config/secrets.env`). Anyone with the full dashboard URL can use your agent.
 - Secrets live only in `config/secrets.env` (git-ignored, mode 600). Never commit it.
